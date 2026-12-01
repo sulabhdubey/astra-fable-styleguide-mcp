@@ -54,8 +54,8 @@ a green historical run is not evidence of current dependency status.
 
 ## Pinned cache dependency repair
 
-Astro currently depends on `http-cache-semantics@4.2.0`, affected by [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp). There is no patched upstream release at the time this repair was prepared.
+Astro 7.4.7 resolves `http-cache-semantics@4.3.0`. The regression cases originally added for [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp) still fail against the unpatched 4.3.0 dependency, so the local protection is retained.
 
-The pnpm patch in `patches/http-cache-semantics@4.2.0.patch` requires synchronous revalidation whenever the policy's effective maximum age is zero. This prevents client `max-stale` and `stale-while-revalidate` from reviving security-zeroed entries. It conservatively disables stale reuse of all zero-age policies; normal fresh caching and positive-age stale allowances remain supported.
+The pnpm patch in `patches/http-cache-semantics@4.3.0.patch` requires synchronous revalidation whenever the policy's effective maximum age is zero. This prevents client `max-stale` and `stale-while-revalidate` from reviving security-zeroed entries. It conservatively disables stale reuse of all zero-age policies; normal fresh caching and positive-age stale allowances remain supported.
 
-The audit exception names only this advisory, because registry audits identify the original package version rather than the locally patched behavior. `tests/http-cache-security.test.mjs` exercises the actual Astro-resolved dependency with cookie-bearing, no-cache and no-store responses plus public-cache controls. CI runs those regressions before dependency audit. Remove the patch and exception when a verified upstream replacement is adopted; other advisories remain blocking.
+The previous advisory exception has been removed. `tests/http-cache-security.test.mjs` exercises the actual Astro-resolved dependency with cookie-bearing, no-cache and no-store responses plus public-cache controls. CI runs those regressions before dependency audit. Remove the patch only when these regressions pass against an unpatched upstream replacement. All registry advisories remain blocking.
