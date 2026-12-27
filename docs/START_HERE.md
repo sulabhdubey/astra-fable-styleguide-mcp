@@ -8,7 +8,7 @@ Choose one first task. You do not need two AI models or every part of the projec
 | Give a coding agent approved design rules | [Connect the public MCP](#1-connect-the-public-design-rule-mcp) | Your agent retrieves and cites the rules it will use. |
 | Measure a supported interface on your machine | [Install and try one repair](#3-install-and-try-one-repair) | A browser report identifies the checked element, expected rule and observed value. |
 
-The released baseline for this guide is [v0.10.2](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/tag/v0.10.2).
+Use the [latest stable release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/latest) and verify its version before installation.
 The local CLI includes Studio, guided React/Vite setup, reviewed team-rule adoption,
 private history and candidate comparison. The hosted MCP and local checker are
 separate: connecting the server does not install or start the checker.
@@ -58,8 +58,8 @@ restricted, and errors or blocked resources make verification incomplete.
 ## 3. Install and try one repair
 
 For installation from an archive, use Node 22.12 or newer. Download
-`styleconstitution-cli-0.10.2.tgz`, `install-cli.mjs` and `SHA256SUMS` from the same
-[v0.10.2 release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/tag/v0.10.2).
+`styleconstitution-cli-<version>.tgz`, `install-cli.mjs` and `SHA256SUMS` from the same
+[stable release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/latest).
 Follow [verified installation](INSTALLATION.md), including the installer checksum
 check and the command that verifies the archive before installing it. The CLI is
 not on the npm registry; do not substitute a similarly named package.

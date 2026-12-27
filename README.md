@@ -6,7 +6,7 @@ Style Constitution helps developers check whether an AI-built interface follows 
 
 Use it when a screen works but its design has drifted: a button is too small, a heading uses the wrong size, or a configured dialog does not return focus as expected. The rules live in a versioned `/spec` directory. You can use the rules or local checker with one coding agent, or without an AI model for local checks.
 
-[**Try the demo →**](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/demo/) · [Connect your agent](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/start/) · [Install locally](docs/INSTALLATION.md) · [v0.10.2 release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/tag/v0.10.2)
+[**Try the demo →**](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/demo/) · [Connect your agent](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/start/) · [Install locally](docs/INSTALLATION.md) · [Latest stable release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/latest)
 
 ## Choose how to use it
 
