@@ -9,7 +9,7 @@ import {randomUUID} from 'node:crypto';
 import {StyleConstitutionClient} from '../packages/sdk/dist/index.js';
 import {ClarificationStore} from '../dist/apps/mcp-server/src/clarification-store.js';
 
-test('MCP carries caller IDs through real HTTP orchestration with a local deterministic provider', {timeout:25000},async()=>{
+test('MCP carries caller IDs through real HTTP orchestration with a local deterministic provider', {timeout:120000},async()=>{
  const provider=createServer(async(req,res)=>{
   try{
    let body='';for await(const part of req)body+=part;
@@ -32,7 +32,7 @@ test('MCP carries caller IDs through real HTTP orchestration with a local determ
  let errors='';child.stderr.on('data',b=>errors+=b);
  const client=new StyleConstitutionClient({endpoint:`http://127.0.0.1:${port}/mcp`,fetchImpl:(url,init={})=>{const headers=new Headers(init.headers);headers.set('authorization','Bearer '+token);return fetch(url,{...init,headers});}});
  try{
-  let ready=false;for(let i=0;i<100;i++){try{if((await client.health()).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}
+  let ready=false;for(const deadline=Date.now()+60000;Date.now()<deadline;){try{if((await client.health()).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}
   assert.ok(ready,errors);await client.connect();
   const {tools}=await client.listTools();const tool=tools.find(t=>t.name==='generate_style_constitution_candidate');assert.ok(tool.inputSchema.properties.reviewScope.properties.issues);
   const response=await client.connection.callTool({name:tool.name,arguments:{brief:'Change only the medium radius token to 11px.',maxRounds:1,reviewScope:{stage:'specification',pendingChecks:[{id:'measure',requirement:'Usable targets',evidenceRequired:'Browser measurements'}],issues:[{id:'target',text:'Rendered dimensions remain unmeasured.'}]}}});

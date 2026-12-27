@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.core.json --noEmit",
     "typecheck:full": "tsc -p tsconfig.full.json --noEmit",
     "compile:core": "tsc -p tsconfig.core.json",
-    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test tests/*.test.mjs",
+    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test --test-concurrency=2 tests/*.test.mjs",
     "validate": "npm run compile:core && node scripts/validate-spec.mjs",
     "generate": "npm run compile:core && node scripts/generate-assets.mjs",
     "build:portable": "npm run clean && npm run compile:core && npm run generate && node scripts/build-docs-portable.mjs",

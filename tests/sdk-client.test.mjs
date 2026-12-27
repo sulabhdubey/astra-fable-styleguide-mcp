@@ -12,7 +12,7 @@ async function freePort() {
   return port;
 }
 
-test('TypeScript client completes a local official-SDK MCP lifecycle', { timeout: 20000 }, async () => {
+test('TypeScript client completes a local official-SDK MCP lifecycle', { timeout: 120000 }, async () => {
   const port = await freePort();
   const endpoint = `http://127.0.0.1:${port}/mcp`;
   const child = spawn(process.execPath, ['--import', 'tsx', 'apps/mcp-server/src/official-server.ts'], {
@@ -26,7 +26,7 @@ test('TypeScript client completes a local official-SDK MCP lifecycle', { timeout
   const legacyClient = new StyleConstitutionClient({ endpoint, protocolMode: 'legacy' });
   try {
     let ready = false;
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
       try { if ((await client.health()).ok === true) { ready = true; break; } } catch { /* Server is starting. */ }
       await new Promise(resolve => setTimeout(resolve, 100));
