@@ -1,11 +1,8 @@
 # Configure and check your project
 
-These commands are included in v0.6.0. Download the CLI archive and checksum from
-the [v0.6.0 release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/tag/v0.6.0),
-or build a reviewed archive from source. Earlier releases do not contain `init`,
-constitution pinning, or HTML reports.
+Start with the [verified local installer](INSTALLATION.md) and the [latest stable release](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/latest). Keep the archive, installer and checksums together. Run the commands below from the consumer directory.
 
-## Install a reviewed archive
+## Alternative manual installation
 
 Use Node 22.12 or newer. Compare the archive's SHA-256 with `SHA256SUMS` from the
 same trusted release or CI artifact. In a new consumer directory:

@@ -1,6 +1,6 @@
 # Individual and team workflows
 
-These workflows are included in the v0.9.0 CLI archive. Use the installer and checksums from that release.
+Use the [verified installer](INSTALLATION.md) and matching checksums from the latest stable release.
 
 ## An individual builder: finding → agent brief → recheck
 

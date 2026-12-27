@@ -28,7 +28,7 @@ Pull requests and the release gate run `pnpm audit` after dependency regression
 tests. A daily scheduled workflow rechecks the default branch against new
 advisories. An unavailable registry is a failed check, not a clean audit. Registry
 results describe known affected packages; they do not prove exploitability or
-formal compliance. The cache exception below remains explicit.
+formal compliance. The cache repair below is tested without an audit exception.
 
 CI, release and scheduled checks run Gitleaks 8.30.1, downloaded from its official
 release and verified against a pinned SHA-256. The scanner checks all fetched

@@ -1,6 +1,6 @@
 {
   "name": "astra-fable-styleguide-mcp",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.5",
@@ -49,6 +49,6 @@
     "sharp": "^0.35.5",
     "tsx": "^4.0.0",
     "typescript": "^5.8.3",
-    "vite": "8.3.3"
+    "vite": "8.3.7"
   }
 }
