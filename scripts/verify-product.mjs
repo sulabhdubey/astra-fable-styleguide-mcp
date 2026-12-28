@@ -43,6 +43,9 @@ try {
   assert.match(await result.innerText(), /Recheck/);
   await check.click();
   assert.match(await result.innerText(), /meets/);
+  assert.match(await result.innerText(), /Both dimensions pass/);
+  await page.locator('#locate').click();
+  assert.equal(await page.locator('#sample-button').evaluate(el=>el===el.ownerDocument.activeElement),true);
   await page.getByRole('button', { name: 'Undo correction', exact: true }).click();
   assert.match(await result.innerText(), /Check/);
   assert.equal(await apply.isEnabled(), false);

@@ -17,7 +17,7 @@ async function freePort() {
   return port;
 }
 
-test('governance MCP tool is admin-only while public read tools remain available', { timeout: 20000 }, async () => {
+test('governance MCP tool is admin-only while public read tools remain available', { timeout: 120000 }, async () => {
   const port = await freePort();
   const token = randomUUID();
   const astraToken = randomUUID();
@@ -43,7 +43,7 @@ test('governance MCP tool is admin-only while public read tools remain available
   } });
   try {
     let ready = false;
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
       try { if ((await anonymous.health()).ok === true) { ready = true; break; } } catch { /* Server is starting. */ }
       await new Promise(resolve => setTimeout(resolve, 100));

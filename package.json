@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@10.34.5",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "clean": "node scripts/clean.mjs",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.core.json --noEmit",
     "typecheck:full": "tsc -p tsconfig.full.json --noEmit",
     "compile:core": "tsc -p tsconfig.core.json",
-    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test tests/*.test.mjs",
+    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test --test-concurrency=2 tests/*.test.mjs",
     "validate": "npm run compile:core && node scripts/validate-spec.mjs",
     "generate": "npm run compile:core && node scripts/generate-assets.mjs",
     "build:portable": "npm run clean && npm run compile:core && npm run generate && node scripts/build-docs-portable.mjs",
@@ -42,7 +42,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "astro": "7.4.7",
-    "eslint": "^9.0.0",
+    "eslint": "10.14.0",
     "playwright": "1.63.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

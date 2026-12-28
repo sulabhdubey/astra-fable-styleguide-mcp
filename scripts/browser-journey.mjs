@@ -29,6 +29,7 @@ export async function collectUiObservations(tab, config) {
     return results;
   };
   const buttons = await collectButtons(config.buttons);
+  if (config.mode === 'buttons') return {buttons};
   if(await tab.playwright.locator(config.trigger).count()!==1) return {buttons,dialog:{found:false}};
   await tab.playwright.locator(config.trigger).press('Enter');
   const state = await tab.playwright.evaluate(selector => {

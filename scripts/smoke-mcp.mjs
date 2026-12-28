@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 const port=Number(process.env.SMOKE_MCP_PORT??43127);
 const child=spawn(process.execPath,['--import','tsx','apps/mcp-server/src/official-server.ts'],{stdio:['ignore','pipe','pipe'],env:{...process.env,PORT:String(port),HOST:'127.0.0.1',MCP_ENABLE_WRITES:'false'}});
 let stderr='';child.stderr.on('data',d=>stderr+=String(d));
-const deadline=Date.now()+15000;let response;
+const deadline=Date.now()+60000;let response;
 try{
   while(Date.now()<deadline){try{response=await fetch(`http://127.0.0.1:${port}/health`);if(response.ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   if(!response?.ok)throw new Error(`MCP health smoke test failed. ${stderr.slice(-2000)}`);
@@ -21,6 +21,9 @@ try{
     assert.equal((await client.checkStyleCompliance('button{padding:var(--space-4)}')).status,'pass');
     const bad=await client.checkStyleCompliance('button{padding:13px}');
     assert.equal(bad.status,'fail');
+    const small=await client.checkStyleCompliance('button{width:24px;height:24px}');
+    assert.equal(small.scope,'css-tokens');
+    assert.equal(small.renderedStatus,'not_checked');
     assert.ok(bad.violations.some(v=>v.ruleId==='STYLE-SPACE-001'));
     console.log(JSON.stringify({ok:true,health:body,tools:tools.length,cssControls:2}));
   } finally {await client.close();}

@@ -23,7 +23,9 @@ function connectedTab(page) {
   };
 }
 
-export async function runCheck(configPath,{launch}={}) {
+export async function runCheck(configPath,{launch,selection}={}) {
+  if(selection&&(await readJson(configPath)).schemaVersion!==3)throw new Error('Story selection requires a portable-story project');
+  if((await readJson(configPath)).schemaVersion===3){const {runStorybookCheck}=await import('./storybook-check.mjs');return runStorybookCheck(configPath,{launch,selection});}
   if((await readJson(configPath)).schemaVersion===2){const {runRunningCheck}=await import('./running-app.mjs');return runRunningCheck(configPath,{launch});}
   const project=await loadProject(configPath);
   const start=launch??(async()=>{const {chromium}=await import('playwright');return chromium.launch({headless:true});});
@@ -62,7 +64,7 @@ export function formatReport(result,targetPaths,format='text',options={}) {
   if(format==='html')return renderHtmlReport(result,targetPaths,options);
   if(format==='text'){
     const coverage=summarizeCoverage(report);
-    return [report.status,coverage.headline,coverage.breakdown,...coverage.scope,...coverage.limitations,...report.checks.filter(c=>c.status!=='pass').map(c=>`${c.ruleId} ${targetPaths[c.target]??'(unmapped)'} ${describeTarget(c)}: ${c.status} — ${c.fix}${c.limitation?' Reason: '+c.limitation:''}`)].join('\n');
+    return [report.status,coverage.headline,coverage.breakdown,...coverage.scope,...coverage.limitations,...report.checks.filter(c=>c.status!=='pass').map(c=>`${c.ruleId} ${targetPaths[c.target]??'(unmapped)'} ${describeTarget(c)}: ${c.status} — ${c.fix}${c.origin?' Source: '+c.origin.source+' '+c.origin.property+' → '+c.origin.expectedToken:''}${c.limitation?' Reason: '+c.limitation:''}`)].join('\n');
   }
   if(format!=='sarif')throw new Error('Format must be text, json, sarif or html');
   return JSON.stringify({version:'2.1.0',$schema:'https://json.schemastore.org/sarif-2.1.0.json',runs:[{

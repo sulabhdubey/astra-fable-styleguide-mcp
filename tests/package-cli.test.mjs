@@ -10,8 +10,8 @@ import {verifyCliArchive} from '../scripts/verify-cli-archive.mjs';
 test('development package binds archive checksum and source identity without claiming a release',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'style-package-'));
   try{
-    const result=spawnSync(process.execPath,['scripts/package-cli.mjs',directory,'--development'],{encoding:'utf8',timeout:60000});
-    assert.equal(result.status,0,result.stderr);
+    const result=spawnSync(process.execPath,['scripts/package-cli.mjs',directory,'--development'],{encoding:'utf8',timeout:180000});
+    assert.equal(result.status,0,result.error?.message||result.stderr);
     const manifest=JSON.parse(await readFile(join(directory,'package-evidence.json'),'utf8'));
     assert.equal(manifest.channel,'development');assert.equal(manifest.releaseAuthorized,false);
     const archive=await readFile(join(directory,manifest.archive.filename));

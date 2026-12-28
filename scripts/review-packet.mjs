@@ -9,13 +9,16 @@ const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const exact=(value,keys)=>object(value)&&Object.keys(value).sort().join('|')===[...keys].sort().join('|');
 const integer=value=>Number.isSafeInteger(value)&&value>=0;
 const dimension=value=>Number.isFinite(value)&&value>0&&value<=100_000;
-const labels={target:'Target size',focus:'Visible keyboard focus','focus-contrast':'Focus contrast',name:'Dialog accessible name',
+const labels={'css-tokens':'Source token scan',target:'Target size',focus:'Visible keyboard focus','focus-contrast':'Focus contrast',name:'Dialog accessible name',
   'initial-focus':'Initial dialog focus',containment:'Dialog focus containment',escape:'Escape dismissal','return-focus':'Return focus',
   label:'Input label','error-association':'Input error association',disabled:'Disabled state',loading:'Loading state',overflow:'Horizontal overflow',
   'close-path':'Configured close action','typography.fontSize':'Font size','typography.fontFamily':'Font family','typography.fontWeight':'Font weight',
   'typography.lineHeight':'Line height','spacing.paddingTop':'Top padding',contrast:'Text contrast'};
 const knownLabels=new Set([...Object.values(labels),'Other configured check']);
-const knownRules=new Set([...Array.from({length:13},(_,i)=>`STYLE-A11Y-${String(i+1).padStart(3,'0')}`),
+for(const name of ['target','focus','focus-contrast','overflow']){
+  for(const scheme of ['light','dark'])knownLabels.add(labels[name]+' ('+scheme+')');
+}
+const knownRules=new Set(['STYLE-CSS-SCAN','STYLE-LAYOUT-OVERFLOW',...Array.from({length:13},(_,i)=>`STYLE-A11Y-${String(i+1).padStart(3,'0')}`),
   'PROJECT-DISABLED-001','PROJECT-LOADING-001','PROJECT-LAYOUT-001','STYLE-MEASURE-TYPOGRAPHY','STYLE-MEASURE-SPACING','STYLE-MEASURE-OVERFLOW','Other recorded rule']);
 // A positive field inventory: arbitrary labels, diagnostics, selectors and nested
 // project objects never enter a shareable packet. Unknown fields are counted.
@@ -55,6 +58,10 @@ export function createReviewPacket(report) {
       observed:measurement(check.observed),expected:measurement(check.expected),omitted:0};
     // Identity and free-form text are deliberately excluded even when apparently harmless.
     omitted+=Object.keys(check).filter(key=>!['check','ruleId','status','observed','expected','viewport'].includes(key)).length;
+    if(check.scheme && ['target','focus','focus-contrast','overflow'].includes(check.check)){
+      if(!['light','dark'].includes(check.scheme))throw new Error('Unsupported color scheme');
+      result.check+=' ('+check.scheme+')';
+    }
     if(result.check==='Other configured check')omitted++;
     if(result.rule==='Other recorded rule')omitted++;
     result.omitted=omitted;omittedFields+=omitted;return result;

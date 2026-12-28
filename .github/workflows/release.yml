@@ -49,9 +49,12 @@ jobs:
       - run: node scripts/test-installed-cli.mjs
       - run: node scripts/test-project-adoption.mjs
       - run: node scripts/test-running-app.mjs
+      - run: node scripts/test-component-review.mjs
       - run: node scripts/test-dembrandt-tokens.mjs
       - run: node scripts/test-studio.mjs
       - run: node scripts/test-studio-setup.mjs
+      - run: pnpm --filter @styleconstitution/storybook-fixture build
+      - run: node scripts/test-storybook.mjs
       - run: node scripts/test-ci-workflow.mjs
       - run: pnpm test:product
       - run: pnpm repro
@@ -59,6 +62,9 @@ jobs:
       - run: pnpm smoke:mcp
       - run: pnpm run audit
       - run: pnpm audit
+      - name: Audit the standalone starter dependency lock
+        working-directory: packages/cli/storybook/starter/project
+        run: npm audit --package-lock-only --ignore-scripts
       - run: docker build -t style-constitution:release .
       - run: docker build -f Dockerfile.vercel -t style-constitution:release-vercel .
       - name: Package exact-source CLI

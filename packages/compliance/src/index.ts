@@ -10,7 +10,11 @@ export interface ComplianceViolation {
 
 export interface ComplianceResult {
   status: 'pass' | 'fail' | 'not_checked';
+  /** Applies only to the CSS scan. No browser measurements are implied. */
   compliant: boolean;
+  scope: 'css-tokens';
+  renderedStatus: 'not_checked';
+  nextStep: string;
   truncated: boolean;
   violations: ComplianceViolation[];
   warnings: string[];
@@ -118,6 +122,9 @@ export function checkStyleCompliance(input: string, tokens: Record<string, unkno
   if (truncated) warnings.push(`Findings were capped at ${maxFindings}; additional violations may exist.`);
   return {
     status: !checked ? 'not_checked' : violations.length ? 'fail' : 'pass',
+    scope: 'css-tokens',
+    renderedStatus: 'not_checked',
+    nextStep: 'Check the rendered component locally for size, focus and interaction. CSS alone cannot verify the UI.',
     compliant: checked && violations.length === 0,
     truncated,
     violations,

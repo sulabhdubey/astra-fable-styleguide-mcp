@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {runCheck,formatReport} from './runtime/scripts/standalone-check.mjs';
 import {main as projectCommand,readJson} from './runtime/scripts/project-cli.mjs';
 import {prepareDemo} from './runtime/scripts/prepare-demo.mjs';
+import {prepareStorybookDemo,doctor} from './runtime/scripts/storybook-onboarding.mjs';
 import {initCommand} from './runtime/scripts/project-init.mjs';
 import {pinConstitution} from './runtime/scripts/constitution.mjs';
 import {startStudio} from './runtime/scripts/studio.mjs';
@@ -16,6 +17,15 @@ import {createAgentBrief,renderAgentBrief,findingId} from './runtime/scripts/age
 import {assertCurrentReport} from './runtime/scripts/evidence-current.mjs';
 import {createReviewPacket,verifyReviewPacket,renderReviewPacket} from './runtime/scripts/review-packet.mjs';
 import {compareCandidates} from './runtime/scripts/candidate-comparison.mjs';
+import {assessTeam} from './runtime/scripts/team-policy.mjs';
+import {previewTargetRule} from './runtime/scripts/impact.mjs';
+import {importDtcg,verifyImported} from './runtime/scripts/dtcg-import.mjs';
+
+async function reviewInput(path) {
+  const info=await stat(resolve(path));
+  if(!info.isFile()||info.size>2_000_000)throw new Error('Expected a review file of at most 2 MB');
+  return readJson(resolve(path));
+}
 const args=process.argv.slice(2);
 const help=`stylecon validate [--root <spec-repository>]
 stylecon init <project-directory> [--files index.html,app.css --trigger '#open' --dialog '#dialog' --close '#close' --name 'Title' --yes]
@@ -27,11 +37,14 @@ stylecon tokens check <dembrandt-export.json> <self-contained-page.html> [--scop
 stylecon studio <workspace> --evidence <existing-private-directory>
 stylecon ci capture <project.json> <new-private-receipt.json>
 stylecon ci compare <base-receipt.json> <head-receipt.json> [--format markdown|json]
+stylecon tokens dtcg 2025.10 <tokens.json> [--verify <report.json>]
+stylecon impact <report.json> <proposed-constitution.json>
+stylecon team assess <base-receipt.json> <head-receipt.json> <policy.json>
 stylecon candidates compare <baseline.json> <candidate-a.json> <candidate-b.json>
 stylecon browser-install
-stylecon doctor
-stylecon demo <new-absolute-directory>
-stylecon check|report <project-directory|project.json> [--format text|json|sarif|html] [--output <new-private-file>] [--compare <previous-report.json>]
+stylecon doctor [storybook-project-directory|project.json]
+stylecon demo <new-absolute-directory> [--storybook]
+stylecon check|report <project-directory|project.json> [--format text|json|sarif|html] [--output <new-private-file>] [--compare <previous-report.json>] [--story <id> --rules typography,spacing]
 stylecon packet <project.json> <report.json> <new-private-packet.json>
 stylecon brief <project-directory|project.json> <report.json> --list
 stylecon brief <project-directory|project.json> <report.json> --select <finding-id,...> [--output <new-private-file>]
@@ -43,6 +56,27 @@ Exit codes: 0 recorded pass; 1 violations; 2 usage, runtime error or incomplete 
 Candidate comparison: 0 means complete comparison (including no preference), not a passing candidate. Inspect preference and reason.`;
 try {
   if(!args.length||args[0]==='--help'){console.log(help);}
+  else if(args[0]==='tokens'&&args[1]==='dtcg'&&(args.length===4||(args.length===6&&args[4]==='--verify'))){
+    const input=importDtcg(await reviewInput(args[3]),args[2]);
+    if(args.length===6){
+      const saved=await reviewInput(args[5]);
+      const comparison=verifyImported(input,saved.report??saved);
+      console.log(JSON.stringify(comparison,null,2));
+      process.exitCode=comparison.exitCode;
+    }else{
+      console.log(JSON.stringify(input,null,2));
+      process.exitCode=input.counts.unsupported||input.counts.lossy?2:0;
+    }
+  } else if(args[0]==='impact'&&args.length===3){
+    const input=await reviewInput(args[1]);
+    const result=previewTargetRule(input.report??input,await reviewInput(args[2]));
+    console.log(JSON.stringify(result,null,2));
+    process.exitCode=result.exitCode;
+  } else if(args[0]==='team'&&args[1]==='assess'&&args.length===5){
+    const result=assessTeam(...await Promise.all(args.slice(2).map(reviewInput)));
+    console.log(JSON.stringify(result,null,2));
+    process.exitCode=result.exitCode;
+  }
   else if(args[0]==='candidates'&&args[1]==='compare'&&args.length===5) {
     const reports=[];
     for(const path of args.slice(2)) {
@@ -104,21 +138,22 @@ try {
     const require=createRequire(import.meta.url);
     const result=spawnSync(process.execPath,[resolve(dirname(require.resolve('playwright/package.json')),'cli.js'),'install','chromium'],{stdio:'inherit'});
     if(result.error)throw result.error;process.exitCode=result.status??2;
-  } else if(args[0]==='doctor'&&args.length===1){
-    const {chromium}=await import('playwright');
-    let installed=false;try{installed=(await stat(chromium.executablePath())).isFile();}catch{}
-    console.log(JSON.stringify({browserInstalled:installed,node:process.version,next:installed?'stylecon check <project>':'stylecon browser-install'}));process.exitCode=installed?0:2;
+  } else if(args[0]==='doctor'&&[1,2].includes(args.length)){
+    const result=await doctor(args[1]);console.log(JSON.stringify(result,null,2));process.exitCode=result.exitCode;
+  } else if(args[0]==='demo'&&args.length===3&&args[2]==='--storybook'){
+    console.log(JSON.stringify(await prepareStorybookDemo(args[1]),null,2));
   } else if(args[0]==='demo'&&args.length===2){console.log(JSON.stringify(await prepareDemo(resolve(args[1])),null,2));}
   else if(['check','report'].includes(args[0])) {
     if(!args[1])throw new Error('A project directory or project.json is required');
-    let format='text',output,previous;
-    for(let i=2;i<args.length;i+=2){if(!['--format','--output','--compare'].includes(args[i]))throw new Error('Unknown option');if(!args[i+1])throw new Error('Missing option value');if(args[i]==='--format')format=args[i+1];else if(args[i]==='--compare')previous=await readJson(resolve(args[i+1]));else output=resolve(args[i+1]);}
+    let format='text',output,previous,storyId,rules;
+    for(let i=2;i<args.length;i+=2){if(!['--format','--output','--compare','--story','--rules'].includes(args[i]))throw new Error('Unknown option');if(!args[i+1])throw new Error('Missing option value');if(args[i]==='--format')format=args[i+1];else if(args[i]==='--compare')previous=await readJson(resolve(args[i+1]));else if(args[i]==='--story')storyId=args[i+1];else if(args[i]==='--rules')rules=args[i+1].split(',');else output=resolve(args[i+1]);}
     if(!['text','json','sarif','html'].includes(format))throw new Error('Format must be text, json, sarif or html');
+    if(rules&&!storyId)throw new Error('--rules requires --story');
     if(previous&&format!=='html')throw new Error('--compare requires --format html');
     let config=resolve(args[1]);if((await stat(config)).isDirectory())config=resolve(config,'project.json');
     config=await realpath(config);
     if(output){const root=await realpath(dirname(config));const parent=await realpath(dirname(output));const rel=relative(root,parent);if(!rel||(!(rel==='..'||rel.startsWith('..'+sep))&&!isAbsolute(rel)))throw new Error('Reports must be outside the served project');}
-    const {result,summary,targetPaths}=await runCheck(config);
+    const {result,summary,targetPaths}=await runCheck(config,{selection:storyId?{storyId,rules:rules??['typography','spacing']}:undefined});
     const rendered=formatReport(result,targetPaths,format,{previous})+'\n';
     if(output)await writeFile(output,rendered,{flag:'wx',mode:0o600});else process.stdout.write(rendered);
     process.exitCode=summary.exitCode;
