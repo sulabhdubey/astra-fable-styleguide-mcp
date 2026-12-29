@@ -3,6 +3,8 @@
 ## GitHub Pages
 Enable Pages with **GitHub Actions** as the source. `.github/workflows/pages.yml` deploys only through a manual dispatch on `main` with a published, stable release tag such as `v0.2.0`. It verifies that the tag commit is reachable from `main` and that the attached release evidence names that exact commit with completed checks. It then builds the Astro site from the tag's `/spec` and deploys `apps/docs/dist`. A merge to `main` does not change the public documentation site.
 
+For v0.10.3 only, Pages replaces the setup page with a pinned Git blob after verifying the exact release commit. It checks the rendered installation link before upload. All other releases use their tagged pages. Future builds derive the guide version from the manifest and check the link in the product browser test.
+
 ## MCP service
 The public MCP service runs at `https://astra-fable-styleguide-mcp.vercel.app/mcp`. Health and version are available at `/health` and `/version` on the same host. The project uses the repository's `Dockerfile.vercel` with Vercel's **Container** framework preset. Check `/version` and the Vercel deployment source for the current version and commit.
 
