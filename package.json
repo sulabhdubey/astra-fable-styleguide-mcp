@@ -1,6 +1,6 @@
 {
   "name": "astra-fable-styleguide-mcp",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.5",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.core.json --noEmit",
     "typecheck:full": "tsc -p tsconfig.full.json --noEmit",
     "compile:core": "tsc -p tsconfig.core.json",
-    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test tests/*.test.mjs",
+    "test": "npm run compile:core && pnpm --filter @styleconstitution/cli build && pnpm --filter @styleconstitution/sdk build && node --test --test-concurrency=2 tests/*.test.mjs",
     "validate": "npm run compile:core && node scripts/validate-spec.mjs",
     "generate": "npm run compile:core && node scripts/generate-assets.mjs",
     "build:portable": "npm run clean && npm run compile:core && npm run generate && node scripts/build-docs-portable.mjs",
@@ -49,6 +49,6 @@
     "sharp": "^0.35.5",
     "tsx": "^4.0.0",
     "typescript": "^5.8.3",
-    "vite": "8.3.3"
+    "vite": "8.3.7"
   }
 }

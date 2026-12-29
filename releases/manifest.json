@@ -77,6 +77,12 @@
       "path": "0.10.2-style-spec.json",
       "sha256": "cf843197d5d3110c14da9eb63cf701439d0a7e29c68956d8d23b91b89bd0268b",
       "sourceCommit": "4508e82a418f9916e04d7ee2fdfc3a1ce14a253b"
+    },
+    {
+      "version": "0.10.3",
+      "path": "0.10.3-style-spec.json",
+      "sha256": "10c182f5d226bc77e944652bdcdf06dfa8e28012b1b1b6a9a59039e509f1bd99",
+      "sourceCommit": "9a49ebce4fa8476054bac2c99685adeb9aae041e"
     }
   ]
 }

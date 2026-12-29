@@ -10,7 +10,7 @@ unrelated issue, message, or mirror is not sufficient.
 
 ## One local installation command
 
-Using the installer supplied with the reviewed v0.10.2 release archive (or `scripts/install-cli.mjs` from the same trusted source checkout), run:
+Using the installer supplied with the [latest reviewed release archive](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/releases/latest) (or `scripts/install-cli.mjs` from the same trusted source checkout), run:
 
 ```sh
 node /absolute/path/to/install-cli.mjs \

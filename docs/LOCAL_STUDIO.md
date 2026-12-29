@@ -1,6 +1,6 @@
 # Local Studio
 
-Studio is a local interface to the existing checker, repair engine and constitution authoring tools. The v0.8.0 CLI archive includes guided React/Vite setup and the coverage summary described below. The older v0.7.0 archive includes Studio but not these additions.
+Studio is a local interface to the existing checker, repair engine and constitution authoring tools. Follow the [current installation guide](INSTALLATION.md) for guided React/Vite setup and coverage summaries.
 
 After [installation](INSTALLATION.md), create an empty evidence directory outside your workspace, then run:
 

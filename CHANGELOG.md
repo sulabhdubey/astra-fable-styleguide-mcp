@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3 — Maintenance candidate
+
+Updated development and server dependencies, checked SVG selector compatibility and added SDK checks to the local service smoke test. The design rules are unchanged.
+
 ## 0.10.2
 
 - Upgrade the MCP Node adapter's `@hono/node-server` dependency to 2.1.3 for GHSA-rmxm-3fg6-px4f. The dependency audit policy is unchanged.

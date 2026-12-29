@@ -10,12 +10,12 @@ Report security issues privately to the project maintainer rather than opening a
 
 The development lockfile adopts upstream fixes for [source-map-js section-offset denial of service](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) (1.2.2), [sharp's librsvg dependency](https://github.com/advisories/GHSA-wq5f-xc86-pv6w) (0.35.5), [MCP client OAuth credential disclosure](https://github.com/advisories/GHSA-6qxp-vccf-f47h) (2.2.0), and [smol-toml parsing complexity](https://github.com/advisories/GHSA-r4xh-jqrq-34v2) (1.9.0). Narrow pnpm overrides keep transitive installations above the affected ranges. These fixes are not additional audit suppressions.
 
-The development lockfile also pins affected Hono versions to 4.13.11 for
+The development lockfile also pins affected Hono versions to 4.13.26 for
 [GHSA-5r4p-p66f-jhc7](https://github.com/advisories/GHSA-5r4p-p66f-jhc7).
 The upstream fix prevents double decoding in `serveStatic` from bypassing
 middleware mounted on static path prefixes. This adds no audit exception.
 
-The separate Node adapter `@hono/node-server` is pinned to 2.1.3 for
+The separate Node adapter `@hono/node-server` is pinned to 2.1.6 for
 [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f),
 which addresses the same class of double-decoding issue in its `serveStatic`
 implementation. This version is within the declared dependency range of
@@ -28,7 +28,7 @@ Pull requests and the release gate run `pnpm audit` after dependency regression
 tests. A daily scheduled workflow rechecks the default branch against new
 advisories. An unavailable registry is a failed check, not a clean audit. Registry
 results describe known affected packages; they do not prove exploitability or
-formal compliance. The cache exception below remains explicit.
+formal compliance. The cache repair below is tested without an audit exception.
 
 CI, release and scheduled checks run Gitleaks 8.30.1, downloaded from its official
 release and verified against a pinned SHA-256. The scanner checks all fetched
@@ -47,7 +47,7 @@ The exclusions apply only to those immutable commits and lines; a new secret in
 the same file remains blocking. Review scanner configuration and ignore-file
 changes as security-sensitive. Scanner failures must not be treated as passes.
 
-The lockfile additionally adopts Vite 8.3.3, MCP Node 2.1.2 / Server 2.4.0 /
+The lockfile additionally adopts Vite 8.3.7, MCP Node 2.1.2 / Server 2.4.0 /
 Client 2.3.0, Zod 4.6.6 and Undici 8.12.2. These address the affected prior
 versions without new audit suppressions. Recheck advisory data at release time;
 a green historical run is not evidence of current dependency status.
