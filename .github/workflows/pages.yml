@@ -52,13 +52,24 @@ jobs:
           NODE
           echo "RELEASE_SHA=$release_sha" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        with: { ref: '${{ env.RELEASE_SHA }}' }
+        with: { ref: '${{ env.RELEASE_SHA }}', fetch-depth: 0 }
+      - name: Apply the reviewed v0.10.3 setup page correction
+        if: inputs.release_tag == 'v0.10.3'
+        run: |
+          test "$RELEASE_SHA" = fc8567a526967faa80a8c669a7075ca7ae8837a9
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          # Only this exact page from the documentation fix may replace the tagged copy.
+          git cat-file blob a6c3dfffc10944357e24f2b022515db67404100d > apps/docs/src/pages/start.astro
       - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:docs
         env:
           SITE_URL: https://${{ github.repository_owner }}.github.io
           BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Verify the corrected installation link before upload
+        if: inputs.release_tag == 'v0.10.3'
+        run: |
+          grep -Fq 'href="https://github.com/sulabhdubey/astra-fable-styleguide-mcp/blob/v0.10.3/docs/INSTALLATION.md"' apps/docs/dist/start/index.html
       - uses: actions/upload-pages-artifact@v3
         with: { path: apps/docs/dist }
   deploy:

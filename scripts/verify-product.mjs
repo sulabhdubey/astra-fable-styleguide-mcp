@@ -50,6 +50,11 @@ try {
   assert.match(await result.innerText(), /24.*below/);
 
   await page.goto(new URL('start/', base).href);
+  const { version } = JSON.parse(await readFile('spec/manifest.json', 'utf8'));
+  const install = page.getByRole('link', { name: /Install the local verifier/ });
+  assert.equal(await install.count(), 1);
+  assert.equal(await install.getAttribute('href'),
+    `https://github.com/sulabhdubey/astra-fable-styleguide-mcp/blob/v${version}/docs/INSTALLATION.md`);
   await page.getByLabel('Your coding client').selectOption('cursor');
   assert.match(await page.locator('#configuration').innerText(), /mcpServers/);
   await page.getByLabel('Your coding client').selectOption('other');
