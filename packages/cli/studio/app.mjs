@@ -87,10 +87,64 @@ async function selectProject(){
   if(config.schemaVersion===3){const options=await api('story-options',{project});storyOptions=options.stories;$('story-id').replaceChildren(...storyOptions.map(item=>option(item.id,item.name)));if(options.selection)$('story-id').value=options.selection.storyId;showStoryRules(options.selection?.rules);$('story-selection').hidden=false;$('project-rules').hidden=true;message('Storybook project ready. Start its trusted portable-story production preview, then select a state and rules.');return;}
   message(config.schemaVersion===2?'Running application selected. Start its trusted Vite production preview before checking. Verified stylesheet corrections require a rebuild.':'Project ready. Its configured dialog and controls will be exercised.');
 }
-function showResult(data,{historical=false}={}){
+function resetFeedback(){
+  $('pilot-preview').hidden=true;$('pilot-json').textContent='';
+  $('pilot-consent').checked=false;$('pilot-save').disabled=true;
+}
+$('pilot-fields').oninput=resetFeedback;
+$('pilot-fields').onsubmit=event=>{
+  event.preventDefault();resetFeedback();
+  const fields=$('pilot-fields').elements, feedback={schemaVersion:1};
+  for(const name of ['scope','minutes','useful','incorrect','help','repairs','blocker']){
+    const field=fields.namedItem(name);
+    feedback[name]=field.value===''?null:field.type==='number'?field.valueAsNumber:field.value;
+  }
+  $('pilot-json').textContent=JSON.stringify(feedback,null,2);$('pilot-preview').hidden=false;
+};
+$('pilot-consent').onchange=()=>{$('pilot-save').disabled=!$('pilot-consent').checked;};
+$('pilot-save').onclick=()=>{
+  if(!$('pilot-consent').checked||$('pilot-preview').hidden)return;
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([$('pilot-json').textContent],{type:'application/json'}));
+  link.href=url;link.download='story-feedback.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  resetFeedback();
+};
+let lastStory;
+function showStoryAction(report,historical,previous){
+  const story=report.browserScope?.integration==='storybook-portable'&&!historical;
+  $('story-next').hidden=!story;
+  lastStory=undefined;
+  if(!story)return;
+  const first=report.checks.findIndex(c=>c.status!=='pass');
+  const item=report.checks[first],selection=report.browserScope.selection;
+  $('story-focus').textContent=selection.storyId+' · '+selection.rules.join(', ');
+  $('story-inspect').hidden=!item;
+  $('story-inspect').onclick=()=>$('findings').children[first].querySelector('button').click();
+  $('story-guidance').textContent=!item?'The selected rules passed. Review coverage before applying edits elsewhere.':
+    item.status==='fail'?item.target+' at '+item.viewport.width+'px · '+item.check+' measured '+item.observed+', expected '+item.expected+'. Inspect the finding, edit the trusted source manually, then rebuild the preview.':
+    'Incomplete evidence. '+item.fix+' Rebuild the preview before checking again.';
+  const failures=report.checks.filter(c=>c.status==='fail');
+  const incomplete=report.checks.filter(c=>!['pass','fail'].includes(c.status));
+  const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width,c.expected]);
+  const key=JSON.stringify([project,report.specSha256,report.projectConfigurationSha256,report.browserScope.browserVersion]);
+  let delta='';
+  if(previous){
+    if(previous.key!==key)delta=' Scope changed. No comparison.';
+    else if(incomplete.length||previous.incomplete)delta=' Incomplete runs cannot establish a correction.';
+    else if(previous.artifact===report.artifactSha256)delta=' Same source and build. No edit confirmed.';
+    else{
+      const passing=new Set(report.checks.filter(c=>c.status==='pass').map(identity));
+      const resolved=previous.failures.filter(id=>passing.has(id)).length;
+      delta=' '+resolved+' of '+previous.failures.length+' previously failing checks now pass.';
+    }
+  }
+  $('story-change').textContent=failures.length+' failing checks · '+incomplete.length+' incomplete.'+delta;
+  lastStory={key,artifact:report.artifactSha256,failures:failures.map(identity),incomplete:incomplete.length};
+}
+function showResult(data,{historical=false,previous}={}){
   clearBrief();clearReview();$('review-handoff').hidden=historical;selectedFindings=new Set();$('results').hidden=false;
   $('result-status').textContent=data.summary.status;$('result-status').dataset.status=data.summary.status;
-  const report=data.result.report;showCoverage(report);$('finding-detail').hidden=true;
+  const report=data.result.report;showStoryAction(report,historical,previous);showCoverage(report);$('finding-detail').hidden=true;
   $('story-images').replaceChildren();$('story-previews').hidden=!data.result.previews?.length;
   for(const preview of data.result.previews??[]){const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');image.src='data:image/png;base64,'+preview.png;image.alt=`Recorded story viewport excerpt at ${preview.width}px with failing elements outlined`;caption.textContent=`${preview.width}px · ${historical?'historical':'recorded'} state`;figure.append(image,caption);$('story-images').append(figure);}
   $('result-title').textContent=`${historical?'Historical observation · ':''}${report.checks.length} configured checks`;
@@ -121,8 +175,9 @@ function showResult(data,{historical=false}={}){
   message(historical?'Historical evidence opened. Run checks before preparing a brief or correction.':data.summary.status==='pass'?'Configured checks passed. Evidence is scoped to these targets.':'Review highlighted findings and any incomplete checks.');
 }
 $('refresh').onclick=()=>perform(projects);$('project').onchange=()=>perform(selectProject);
-function clearCheckEvidence(){previewHash='';clearBrief();clearReview();selectedFindings=new Set();for(const id of ['results','finding-detail','correction','preview','agent-handoff','review-handoff'])$(id).hidden=true;}
-async function checkProject(){clearCheckEvidence();clearAdoption();$('history-comparison').hidden=true;const result=await api('check',{project,selection:storySelection()});await refreshHistory();showResult(result);}
+function clearCheckEvidence(keepAnswers=false){lastStory=undefined;resetFeedback();if(!keepAnswers)$('pilot-fields').reset();$('pilot-feedback').open=false;previewHash='';clearBrief();clearReview();selectedFindings=new Set();for(const id of ['results','finding-detail','correction','preview','agent-handoff','review-handoff'])$(id).hidden=true;}
+async function checkProject(){const previous=lastStory;clearCheckEvidence(true);clearAdoption();$('history-comparison').hidden=true;const result=await api('check',{project,selection:storySelection()});await refreshHistory();showResult(result,{previous});}
+$('story-recheck').onclick=()=>perform(checkProject);
 $('run').onclick=()=>perform(checkProject);
 $('setup').onsubmit=event=>{event.preventDefault();perform(async()=>{const options={};for(const input of $('setup').querySelectorAll('input'))options[input.name]=input.value;await api('init',{project,options});await selectProject();});};
 $('correction').onsubmit=event=>{event.preventDefault();perform(async()=>{const preview=await api('preview',{project,change:runningCandidates.length?{candidateId:$('repair-path').value}:{path:$('repair-path').value,before:$('before').value,after:$('after').value}});previewHash=preview.previewSha256;$('diff').textContent=typeof preview.diff==='string'?preview.diff:JSON.stringify(preview.diff,null,2);$('preview-hash').textContent=previewHash;$('preview').hidden=false;message('Review the exact change. Apply only if this is the correction you intend.');});};

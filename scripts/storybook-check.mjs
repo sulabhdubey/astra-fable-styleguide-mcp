@@ -11,7 +11,14 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const idPattern=/^[a-z][a-z0-9-]{0,99}$/;
 const selectorPattern=/^#[A-Za-z][\w-]*$/;
 const groups=['typography','spacing','contrast'];
-export const supportedStoryVersions={react:'19.3.0',reactDom:'19.3.0',storybook:'10.6.3',vite:'8.3.7'};
+export const supportedStoryVersions=Object.freeze({react:'19.3.0',reactDom:'19.3.0',storybook:'10.6.3',vite:'8.3.7'});
+// Only complete, rehearsed tuples. Never take a cross-product of the columns.
+export const storyStacks=Object.freeze([
+  supportedStoryVersions,
+  ...[['19.2.8','10.6.11','8.4.6'],['19.3.1','10.6.2','8.3.8'],['19.3.1','10.6.11','8.4.6']]
+    .map(([react,storybook,vite])=>Object.freeze({react,reactDom:react,storybook,vite}))
+]);
+export const matchesStoryStack=versions=>storyStacks.some(stack=>Object.entries(stack).every(([k,v])=>versions?.[k]===v));
 export function validateStorySelection(config,selection) {
   const story=config.stories.find(item=>item.id===selection?.storyId);
   if(!story||!Array.isArray(selection.rules)||!selection.rules.length||selection.rules.length>3||new Set(selection.rules).size!==selection.rules.length||selection.rules.some(rule=>!groups.includes(rule)||!story.measurements.some(item=>item[rule])))throw new Error('Select a configured story and at least one available rule group');
@@ -29,7 +36,7 @@ export async function loadStorybookProject(configPath) {
   if(Object.keys(config).some(key=>!fields.includes(key))||config.schemaVersion!==3||config.integration!=='storybook-portable'||url.protocol!=='http:'||url.hostname!=='127.0.0.1'||!url.port||url.pathname!=='/'||url.search||url.hash||url.username||url.password)throw new Error('Use the supported portable-story configuration and explicit loopback origin');
   if(!Array.isArray(config.identityFiles)||!config.identityFiles.length||config.identityFiles.length>10||new Set(config.identityFiles).size!==config.identityFiles.length||config.sourceDirectory===config.buildDirectory)throw new Error('Invalid story source identity');
   if(!config.versions||Object.keys(config.versions).sort().join(',')!=='react,reactDom,storybook,vite'||Object.values(config.versions).some(value=>typeof value!=='string'||!/^\d+\.\d+\.\d+$/.test(value)))throw new Error('Pin exact Storybook, React, ReactDOM and Vite versions');
-  if(Object.entries(supportedStoryVersions).some(([key,value])=>config.versions[key]!==value))throw new Error('Unsupported portable-story version combination');
+  if(!matchesStoryStack(config.versions))throw new Error('Unsupported portable-story version combination');
   for(const key of ['sourceDirectory','buildDirectory'])if(typeof config[key]!=='string'||!/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(config[key]))throw new Error('Invalid story directory');
   const source=config.sourceDirectory.toLowerCase(),build=config.buildDirectory.toLowerCase();
   if(source===build||source.startsWith(build+'/')||build.startsWith(source+'/'))throw new Error('Source and build directories must not overlap');

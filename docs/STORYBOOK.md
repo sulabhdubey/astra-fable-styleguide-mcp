@@ -7,9 +7,70 @@ This local integration runs configured React stories through Storybook's public
 rendered state after the story finishes. It does not connect to the Storybook
 manager UI or discover arbitrary Storybook installations.
 
-Supported combination: Storybook **10.6.3**, React and ReactDOM **19.3.0**, Vite
-**8.3.7**. Other combinations are rejected until verified. Chromium is supplied by
-the CLI's pinned Playwright runtime. No model call or cloud account is required.
+## Check your version first
+
+Use `stylecon --help` from the selected trial. Earlier archives may provide only
+the starter. These source changes do not update an installed CLI. The checks
+use Chromium from the CLI's pinned Playwright runtime and run locally.
+
+Each row is a complete combination tested with the sample. ReactDOM must match
+React, and @storybook/react must match Storybook. Mixing rows is unsupported.
+
+| React | Storybook | Vite |
+| --- | --- | --- |
+| 19.3.0 | 10.6.3 | 8.3.7 (starter) |
+| 19.2.8 | 10.6.11 | 8.4.6 |
+| 19.3.1 | 10.6.2 | 8.3.8 |
+| 19.3.1 | 10.6.11 | 8.4.6 |
+
+## Try an existing story without editing its repository
+
+Start with the [isolated starter](#generate-an-isolated-starter) if you just
+want to see a result. For your own code, choose one trusted package directory,
+a story with an explicit title, and a unique rendered element ID.
+
+```sh
+stylecon story inspect /work/components
+stylecon story prepare /work/components /work/button-trial src/Button.stories.tsx example-button--primary "#buy" src/Button.tsx src/Button.css
+```
+
+Inspection reads local metadata and lists candidate files without running scripts.
+It prefers installed versions, then the npm lock, then exact declarations.
+A pnpm v9 root lock can supply version hints. The comparison lists the closest
+sample by known version differences and marks unconfirmed packages. It does
+not resolve a pnpm workspace or recommend changing dependencies. A pnpm lock,
+linked packages, missing data, conflicts and ranges without resolution can give
+`unknown`. An untested exact combination is `unsupported`. Exit 2 also flags
+partial discovery or no stories. Discovery skips hidden and generated directories
+and stops at 60 stories, 4,000 entries or 10 levels. Recognition only covers
+version metadata. It cannot prove your project renders correctly.
+
+Preparation creates a new folder outside the source tree on the **starter stack**.
+Use an existing parent and a new plain directory name. Supply only explicitly
+selected JS, TS, JSX, TSX or CSS files, with forward slashes and simple names.
+The limit is 30 files, 512 KB each and 2 MB total. Links, dotfiles, JSON and
+other assets are excluded. The command never installs dependencies or runs the
+project. Keep the copy private. Review any warnings and the generated README.
+
+1. Compare the copy against your real story. Restore required decorators, global
+   styles, providers, aliases and trusted dependencies in the copy. Review all
+   imports and code before building. A copy provides no execution sandbox.
+2. Confirm the composed story ID, one visible matching target and the intended
+   tokens in `project/project.json`. The sample values are examples. A difference
+   from them alone does not establish a defect in your design system.
+3. Follow the generated README to build and serve on loopback, run
+   `stylecon doctor project`, then open `stylecon studio project --evidence evidence`.
+4. Inspect the first issue, review the brief, edit only the trusted copy and
+   rebuild. Use **Recheck after rebuild** on the same story and rules. The count
+   compares failing checks that now pass at the same viewport with the same
+   expected value. Apply reviewed changes to your repository manually.
+5. **Optional pilot feedback** previews a local JSON summary before saving.
+   It excludes source, paths, selectors and screenshots. Review it again before
+   sharing. If setup stops before Studio opens, use the supplied feedback form.
+   Report false passes, missing styles and any unexpected file changes.
+
+The CLI never synchronizes the copy back into your project. Stop both servers
+when done. To test a native build, configure the trusted harness below.
 
 ## Generate an isolated starter
 
@@ -116,7 +177,7 @@ static/Vite projects only.
 ## Verification
 
 ```sh
-node --test tests/storybook.test.mjs
+node --test tests/storybook.test.mjs tests/story-adoption.test.mjs tests/storybook-onboarding.test.mjs
 pnpm --filter @styleconstitution/storybook-fixture build
 node scripts/test-storybook.mjs
 ```

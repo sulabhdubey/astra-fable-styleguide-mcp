@@ -2,11 +2,13 @@ import {mkdir,readFile,writeFile,stat} from 'node:fs/promises';
 import {resolve,dirname,isAbsolute,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {loadStorybookProject,supportedStoryVersions} from './storybook-check.mjs';
+import {loadStorybookProject,matchesStoryStack} from './storybook-check.mjs';
 import {copyStarterFiles} from '../packages/cli/storybook/assets.mjs';
 
 const assets=fileURLToPath(new URL('../packages/cli/storybook/starter/',import.meta.url));
-const pins={react:supportedStoryVersions.react,'react-dom':supportedStoryVersions.reactDom,storybook:supportedStoryVersions.storybook,'@storybook/react':supportedStoryVersions.storybook,vite:supportedStoryVersions.vite};
+export function storyPackages(stack){
+  return {react:stack.react,'react-dom':stack.reactDom,storybook:stack.storybook,'@storybook/react':stack.storybook,vite:stack.vite};
+}
 export async function prepareStorybookDemo(destination){
   if(!isAbsolute(destination))throw new Error('Use a new absolute destination directory');
   // Exclusive creation: never merge a starter into an existing owner project.
@@ -38,7 +40,11 @@ export async function doctor(input,{launch}={}){
     try{if((await stat(path)).isDirectory())configPath=join(path,'project.json');root=dirname(configPath);config=await boundedJson(configPath);if(!config||typeof config!=='object')throw new Error();}catch{add('configuration',false,'Choose a readable Storybook project.json (schema 3).');}
     if(config){
       let dependencies=false;
-      try{const require=createRequire(join(root,'package.json'));dependencies=(await Promise.all(Object.entries(pins).map(async([name,version])=>(await boundedJson(require.resolve(`${name}/package.json`),200_000)).version===version))).every(Boolean);}catch{/* Missing or invalid installed dependencies. */}
+      try{
+        const require=createRequire(join(root,'package.json'));
+        dependencies=matchesStoryStack(config.versions)&&(await Promise.all(Object.entries(storyPackages(config.versions)).map(async([name,version])=>
+          (await boundedJson(require.resolve(`${name}/package.json`),200_000)).version===version))).every(Boolean);
+      }catch{/* Missing or invalid installed dependencies. */}
       add('dependencies',dependencies,'In the generated starter project, run npm ci --ignore-scripts. Other projects must use the documented exact supported versions.');
       let built=false;
       try{if(typeof config.buildDirectory!=='string'||! /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(config.buildDirectory))throw new Error();built=(await stat(join(root,config.buildDirectory,'index.html'))).isFile();}catch{/* Missing or invalid build directory. */}

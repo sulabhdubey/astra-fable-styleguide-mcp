@@ -35,6 +35,12 @@ try{
   assert.match(await readFile(join(created.project,'.gitignore'),'utf8'),/\.env/);
   await cli(['demo',destination,'--storybook'],2);
   await cli(['demo','relative','--storybook'],2);
+  const scan=JSON.parse(await cli(['story','inspect',created.project]));
+  assert.equal(scan.status,'recognized');assert.deepEqual(scan.stories,['src/Components.stories.mjs']);
+  const copy=join(temporary,'prepared');
+  const copied=JSON.parse(await cli(['story','prepare',created.project,copy,scan.stories[0],'constitution-components--button','#button']));
+  assert.equal(copied.status,'prepared');
+  await cli(['story','prepare',created.project,copy,scan.stories[0],'constitution-components--button','#button'],2);
   const missing=JSON.parse(await cli(['doctor',created.project],2));
   assert.ok(missing.checks.some(check=>check.id==='dependencies'&&check.status==='fail'));
   assert.ok(missing.checks.some(check=>check.id==='build'&&check.status==='fail'));
@@ -69,6 +75,21 @@ try{
   await select();await page.getByLabel('Story',{exact:true}).selectOption('constitution-components--broken');
   await page.getByRole('button',{name:'Run checks',exact:true}).click();await page.getByRole('status').filter({hasText:'Review highlighted findings'}).waitFor({timeout:30000});
   assert.equal(await page.locator('#result-status').textContent(),'fail');assert.equal(await page.locator('#story-images img').count(),2);
+  await page.locator('#story-inspect').click();assert.ok(await page.locator('#finding-detail').isVisible());
+  assert.match(await page.locator('#story-guidance').textContent(),/expected 16px/);
+  await page.locator('#story-recheck').click();await page.getByText(/No edit confirmed/).waitFor();
+  await page.getByText('Optional pilot feedback').click();
+  await page.locator('[name=scope]').selectOption('starter');
+  await page.locator('[name=minutes]').fill('4');
+  const previewFeedback=page.getByRole('button',{name:'Preview feedback'});
+  await previewFeedback.click();assert.ok(await page.locator('#pilot-save').isDisabled());
+  await page.locator('#pilot-consent').check();await page.locator('[name=minutes]').fill('5');
+  assert.ok(await page.locator('#pilot-preview').isHidden());await previewFeedback.click();
+  await page.locator('#pilot-consent').check();
+  const pending=page.waitForEvent('download');await page.locator('#pilot-save').click();
+  const download=await pending;
+  assert.deepEqual(JSON.parse(await readFile(await download.path(),'utf8')),{schemaVersion:1,scope:'starter',minutes:5,useful:null,incorrect:null,help:null,repairs:null,blocker:null});
+  assert.ok(await page.locator('#pilot-preview').isHidden());
   await page.getByRole('checkbox',{name:/Include STYLE-MEASURE-SPACING/}).first().check();await page.getByRole('button',{name:'Prepare selected findings'}).click();await page.getByRole('status').filter({hasText:'Brief prepared'}).waitFor();
   assert.match(await page.locator('#brief-text').inputValue(),/paddingTop/);assert.equal(await page.locator('#correction').isVisible(),false);
   if(output){await mkdir(output,{recursive:true});await page.screenshot({path:join(output,'starter-findings.png'),fullPage:true});}
@@ -76,18 +97,20 @@ try{
   assert.ok(before.includes("fontSize:'12px',paddingTop:'3px'"));
   await writeFile(component,before.replace("fontSize:'12px',paddingTop:'3px'","fontSize:'16px',paddingTop:'16px'"));
   await npmRun(['run','build'],created.project);
-  await page.getByRole('button',{name:'Run checks',exact:true}).click();await page.getByRole('status').filter({hasText:'Configured checks passed'}).waitFor({timeout:30000});assert.equal(await page.locator('#result-status').textContent(),'pass');
+  await page.locator('#story-recheck').click();await page.getByRole('status').filter({hasText:'Configured checks passed'}).waitFor({timeout:30000});assert.equal(await page.locator('#result-status').textContent(),'pass');
+  assert.match(await page.locator('#story-change').textContent(),/4 of 4 previously failing checks now pass/);
   // Studio intentionally removes the secret fragment; reload requires the full CLI link.
   await page.reload();await page.getByRole('status').filter({hasText:'Open the complete local Studio link'}).waitFor();await select();assert.equal(await page.locator('#story-id').inputValue(),'constitution-components--broken');
   await studio.close();studio=await startStudio({workspace:created.project,evidenceDirectory:created.evidence});await select();
   assert.equal(await page.locator('#story-id').inputValue(),'constitution-components--broken');
   await page.getByText('Previous checks & comparison',{exact:true}).click();await page.getByRole('button',{name:'Open selected later run'}).click();await page.getByRole('status').filter({hasText:'Historical evidence opened'}).waitFor();assert.equal(await page.locator('#story-images img').count(),2);assert.equal(await page.locator('#agent-handoff').isVisible(),false);
+  assert.ok(await page.locator('#story-next').isHidden());
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
   if(output)await page.screenshot({path:join(output,'starter-history-mobile.png'),fullPage:true});assert.deepEqual(errors,[]);
   await browser.close();browser=null;await studio.close();studio=null;
   const exited=once(preview,'exit');preview.kill();await exited;preview=null;
   const stopped=JSON.parse(await cli(['doctor',created.project],2));assert.ok(stopped.checks.some(check=>check.id==='preview'&&check.status==='fail'));
-  const receipt={schemaVersion:1,operator:'agent rehearsal, not independent developer acceptance',starterFromInstalledCli:true,repositorySourcesBorrowed:false,repositoryDependencyLinks:false,lifecycleScripts:false,readinessBeforeSetup:'incomplete',readinessAfterSetup:'ready',readinessAfterPreviewStops:'incomplete',states,manualCorrectionRecheck:'pass',studio:{highlightedFindings:true,brief:true,reloadAfterReauthentication:true,restartHistory:true,mobile:true},feedback:'manual opt-in; no transmission',published:false};
+  const receipt={schemaVersion:1,operator:'agent rehearsal, not independent developer acceptance',starterFromInstalledCli:true,repositorySourcesBorrowed:false,repositoryDependencyLinks:false,lifecycleScripts:false,readinessBeforeSetup:'incomplete',readinessAfterSetup:'ready',readinessAfterPreviewStops:'incomplete',states,manualCorrectionRecheck:'pass',studio:{highlightedFindings:true,brief:true,reloadAfterReauthentication:true,restartHistory:true,mobile:true},feedback:'reviewed local JSON download, changed consent invalidated, no transmission',published:false};
   if(output){await writeFile(join(output,'receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});await copyFile(created.feedback,join(output,'PILOT_FEEDBACK.md'));}
   console.log(JSON.stringify(receipt));
 }finally{

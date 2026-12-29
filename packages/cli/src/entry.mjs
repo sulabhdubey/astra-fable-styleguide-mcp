@@ -7,6 +7,7 @@ import {runCheck,formatReport} from './runtime/scripts/standalone-check.mjs';
 import {main as projectCommand,readJson} from './runtime/scripts/project-cli.mjs';
 import {prepareDemo} from './runtime/scripts/prepare-demo.mjs';
 import {prepareStorybookDemo,doctor} from './runtime/scripts/storybook-onboarding.mjs';
+import {inspectStories,prepareStoryCopy} from './runtime/scripts/story-adoption.mjs';
 import {initCommand} from './runtime/scripts/project-init.mjs';
 import {pinConstitution} from './runtime/scripts/constitution.mjs';
 import {startStudio} from './runtime/scripts/studio.mjs';
@@ -42,6 +43,8 @@ stylecon impact <report.json> <proposed-constitution.json>
 stylecon team assess <base-receipt.json> <head-receipt.json> <policy.json>
 stylecon candidates compare <baseline.json> <candidate-a.json> <candidate-b.json>
 stylecon browser-install
+stylecon story inspect <package-directory>
+stylecon story prepare <package-directory> <new-absolute-directory> <relative-story-file> <story-id> "#element-id" [relative-source-files...]
 stylecon doctor [storybook-project-directory|project.json]
 stylecon demo <new-absolute-directory> [--storybook]
 stylecon check|report <project-directory|project.json> [--format text|json|sarif|html] [--output <new-private-file>] [--compare <previous-report.json>] [--story <id> --rules typography,spacing]
@@ -138,6 +141,12 @@ try {
     const require=createRequire(import.meta.url);
     const result=spawnSync(process.execPath,[resolve(dirname(require.resolve('playwright/package.json')),'cli.js'),'install','chromium'],{stdio:'inherit'});
     if(result.error)throw result.error;process.exitCode=result.status??2;
+  } else if(args[0]==='story'){
+    let result;
+    if(args[1]==='inspect'&&args.length===3)result=await inspectStories(args[2]);
+    else if(args[1]==='prepare'&&args.length>=7)result=await prepareStoryCopy(args[2],args[3],args[4],args[5],args[6],args.slice(7));
+    else throw Error('Use story inspect or story prepare. See --help.');
+    console.log(JSON.stringify(result,null,2));process.exitCode=result.exitCode??0;
   } else if(args[0]==='doctor'&&[1,2].includes(args.length)){
     const result=await doctor(args[1]);console.log(JSON.stringify(result,null,2));process.exitCode=result.exitCode;
   } else if(args[0]==='demo'&&args.length===3&&args[2]==='--storybook'){

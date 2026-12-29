@@ -14,6 +14,7 @@ Use it when a screen works but its design has drifted: a button is too small, a 
 | --- | --- | --- |
 | Give your coding agent a consistent design reference | **Hosted MCP**, the connection between your agent and the rule server | Tokens, component rules and checks of submitted text/values. It does not open your app or inspect local files. |
 | Check a supported page and review a correction | **Local CLI or Studio**, a browser interface running on your machine | Rendered findings with the element, expected rule and observed value; supported repair previews, rechecks and undo. No AI provider is required. |
+| Try a React story in isolation | [Storybook trial guide](docs/STORYBOOK.md) | Inspect the stack, measure a trusted story at two widths and recheck a manual edit. Check the trial package for available commands. |
 | Experiment with two agents reviewing design proposals | **Astra + Fable collaboration** | Independent proposals, cross-review and approval of an exact candidate. Optional and experimental; not required for either workflow above. |
 
 **Start small:** [try the browser demo](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/demo/), then follow [one first-use path](docs/START_HERE.md). The released local checker supports configured static pages and trusted React/Vite production previews. Check [the scope](#supported-scope) before adapting a project.
