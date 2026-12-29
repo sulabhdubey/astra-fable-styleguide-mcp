@@ -79,6 +79,14 @@ try{
   assert.match(await page.locator('#story-guidance').textContent(),/expected 16px/);
   await page.locator('#story-recheck').click();await page.getByText(/No edit confirmed/).waitFor();
   await page.getByText('Optional pilot feedback').click();
+  // Stress the visible result and open feedback form at the supported ID limit.
+  const title=await page.locator('#story-focus').textContent();
+  await page.locator('#story-focus').evaluate(node=>{node.textContent='a'.repeat(100)+' · typography';});
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,'Live findings overflow at '+width);
+  }
+  await page.locator('#story-focus').evaluate((node,text)=>{node.textContent=text;},title);
   await page.locator('[name=scope]').selectOption('starter');
   await page.locator('[name=minutes]').fill('4');
   const previewFeedback=page.getByRole('button',{name:'Preview feedback'});
