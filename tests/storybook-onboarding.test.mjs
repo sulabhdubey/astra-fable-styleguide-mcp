@@ -17,6 +17,8 @@ async function readyFiles(f){
   for(const [name,version] of Object.entries({'react':'19.3.0','react-dom':'19.3.0','storybook':'10.6.3','vite':'8.3.7','@storybook/react':'10.6.3'})){
     const path=join(f.project,'node_modules',name);await mkdir(path,{recursive:true});await writeFile(join(path,'package.json'),JSON.stringify({name,version}));
   }
+  const {writeProof}=await import('../packages/cli/storybook/starter/project/proof.mjs');
+  await writeProof(f.project);
   return config;
 }
 test('starter is isolated, version pinned, self-contained and never overwrites',async t=>{
@@ -43,6 +45,11 @@ test('doctor checks real preview bytes without executing project code or followi
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
   config.url=`http://127.0.0.1:${server.address().port}/`;await writeFile(join(f.project,'project.json'),JSON.stringify(config));
   const good=await doctor(f.project,{launch:launched});assert.equal(good.ready,true,JSON.stringify(good));assert.equal(good.exitCode,0);assert.equal(good.scope,'readiness only; no story compliance result');
+  const source=join(f.project,'src/main.mjs'),beforeEdit=await readFile(source,'utf8');
+  await writeFile(source,beforeEdit+'\n// pending');
+  const stale=await doctor(f.project,{launch:launched});
+  assert.equal(stale.exitCode,2);assert.ok(stale.checks.some(x=>x.id==='freshness'&&x.status==='fail'));
+  await writeFile(source,beforeEdit);
   for(const change of ['wrong','redirect']){mode=change;const result=await doctor(f.project,{launch:launched});assert.equal(result.ready,false);assert.ok(result.checks.some(c=>c.id==='preview'&&c.status==='fail'));}
   const before=requests;config.url='https://example.invalid/';await writeFile(join(f.project,'project.json'),JSON.stringify(config));
   const invalid=await doctor(f.project,{launch:launched});assert.equal(invalid.ready,false);assert.equal(requests,before);

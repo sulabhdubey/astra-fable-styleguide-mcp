@@ -10,6 +10,7 @@ import {prepareStorybookDemo,doctor} from './runtime/scripts/storybook-onboardin
 import {inspectStories,prepareStoryCopy} from './runtime/scripts/story-adoption.mjs';
 import {initCommand} from './runtime/scripts/project-init.mjs';
 import {pinConstitution} from './runtime/scripts/constitution.mjs';
+import {startStoryTrial,announceTrial} from './runtime/scripts/story-start.mjs';
 import {startStudio} from './runtime/scripts/studio.mjs';
 import {importCssSuggestions,createConstitutionCandidate,exportConstitutionCandidate} from './runtime/scripts/constitution-authoring.mjs';
 import {captureGitEvidence,compareGitEvidence,renderPrSummary} from './runtime/scripts/ci-report.mjs';
@@ -36,15 +37,16 @@ stylecon constitution propose <spec-repository> <changes.json> <new-candidate.js
 stylecon constitution export <spec-repository> <candidate.json> <approved-sha256> <new-directory>
 stylecon tokens check <dembrandt-export.json> <self-contained-page.html> [--scope body|root] [--format text|json|html] [--output <new-private-file>]
 stylecon studio <workspace> --evidence <existing-private-directory>
-stylecon ci capture <project.json> <new-private-receipt.json>
+stylecon ci capture <project.json> <new-private-receipt.json> [--story <id> --rules typography,spacing]
 stylecon ci compare <base-receipt.json> <head-receipt.json> [--format markdown|json]
 stylecon tokens dtcg 2025.10 <tokens.json> [--verify <report.json>]
 stylecon impact <report.json> <proposed-constitution.json>
 stylecon team assess <base-receipt.json> <head-receipt.json> <policy.json>
 stylecon candidates compare <baseline.json> <candidate-a.json> <candidate-b.json>
 stylecon browser-install
+stylecon start <new-absolute-directory>  (installs the locked sample and Chromium if needed)
 stylecon story inspect <package-directory>
-stylecon story prepare <package-directory> <new-absolute-directory> <relative-story-file> <story-id> "#element-id" [relative-source-files...]
+stylecon story prepare <package-directory> <new-absolute-directory> <relative-story-file> <story-id> auto|"#element-id" [relative-source-files...]
 stylecon doctor [storybook-project-directory|project.json]
 stylecon demo <new-absolute-directory> [--storybook]
 stylecon check|report <project-directory|project.json> [--format text|json|sarif|html] [--output <new-private-file>] [--compare <previous-report.json>] [--story <id> --rules typography,spacing]
@@ -130,10 +132,12 @@ try {
   else if(args[0]==='studio'&&args.length===4&&args[2]==='--evidence'){
     const studio=await startStudio({workspace:resolve(args[1]),evidenceDirectory:resolve(args[3])});console.log(`Open locally: ${studio.url}\nKeep this session link private. Stop with Ctrl+C.`);
     process.once('SIGINT',()=>{studio.close().then(()=>process.exit(0));});
-  } else if(args[0]==='ci'&&args[1]==='capture'&&args.length===4){
+  } else if(args[0]==='ci'&&args[1]==='capture'&&(args.length===4||args.length===8&&args[4]==='--story'&&args[6]==='--rules')){
     const config=await realpath(resolve(args[2])),output=resolve(args[3]);const rel=relative(dirname(config),await realpath(dirname(output)));
     if(!rel||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)))throw new Error('Receipts must be outside the checked project');
-    const receipt=await captureGitEvidence(config,runCheck);await writeFile(output,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});console.log(receipt.evidenceSha256);
+    if(args.length===8&&(await readJson(config)).schemaVersion!==3)throw Error('Story selection needs a portable project.');
+    const selection=args.length===8?{storyId:args[5],rules:args[7].split(',')}:undefined;
+    const receipt=await captureGitEvidence(config,path=>runCheck(path,{selection}));await writeFile(output,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});console.log(receipt.evidenceSha256);
   } else if(args[0]==='ci'&&args[1]==='compare'&&(args.length===4||(args.length===6&&args[4]==='--format'&&['markdown','json'].includes(args[5])))){
     const result=compareGitEvidence(await readJson(resolve(args[2])),await readJson(resolve(args[3])));process.stdout.write((args[5]==='json'?JSON.stringify(result,null,2):renderPrSummary(result))+'\n');process.exitCode=result.exitCode;
   }
@@ -141,6 +145,8 @@ try {
     const require=createRequire(import.meta.url);
     const result=spawnSync(process.execPath,[resolve(dirname(require.resolve('playwright/package.json')),'cli.js'),'install','chromium'],{stdio:'inherit'});
     if(result.error)throw result.error;process.exitCode=result.status??2;
+  } else if(args[0]==='start'&&args.length===2){
+    announceTrial(await startStoryTrial(args[1]));
   } else if(args[0]==='story'){
     let result;
     if(args[1]==='inspect'&&args.length===3)result=await inspectStories(args[2]);
