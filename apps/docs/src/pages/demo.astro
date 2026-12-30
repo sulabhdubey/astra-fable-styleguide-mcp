@@ -13,11 +13,12 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
     <section class="preview" aria-label="Live sample">
       <div class="preview-top"><span>LIVE SAMPLE</span><span id="sample-state">Original</span></div>
       <div class="demo-sample"><p class="eyebrow">Member profile</p><h2>How your team sees you.</h2><p class="muted">A simple profile with a deliberately small button.</p><span class="sample-label">Display name</span><div class="sample-field">Studio member</div><button id="sample-button" type="button">Review name</button><p id="sample-response" class="micro" style="margin-top:20px" aria-live="polite">This sample does not save a profile.</p></div>
-      <div class="measurement-line"><span class="metric">{minimum}</span> minimum height · <a href={`${base}accessibility/`}>{targetRule.id}</a><br /><span class="micro">From the canonical button contract. This demo measures height only; the rule covers both dimensions. Not a universal WCAG minimum.</span></div>
+      <div class="measurement-line"><span class="metric">{minimum}</span> minimum height · <a href={`${base}accessibility/`}>{targetRule.id}</a><br /><span class="micro">From the canonical button contract. This demo checks width and height. Not a universal WCAG minimum.</span></div>
     </section>
     <section class="demo-panel" aria-labelledby="check-heading">
       <h2 id="check-heading">See what the browser measures.</h2>
       <p id="measurement" class="demo-status" role="status" aria-live="polite">Ready. Check the button to measure its current height.</p>
+      <button class="action" id="locate" type="button">Show measured button</button>
       <div class="demo-toolbar"><button class="action primary" id="check" type="button" disabled>Check button</button><button class="action" id="review" type="button" disabled>Review correction</button></div>
       <div id="correction" hidden><h3 style="margin-top:28px">A supplied correction</h3><p class="micro">Remove the fixed 24px height. Use this project's minimum and comfortable vertical padding.</p><pre><code>{`/* Remove */\nheight: 24px;\n\n/* Apply to this sample */\nheight: auto;\nmin-height: ${minimum};\npadding: 10px 16px;`}</code></pre></div>
       <div class="demo-toolbar"><button class="action" id="apply" type="button" disabled>Apply correction</button><button class="action" id="undo" type="button" disabled>Undo correction</button></div>
@@ -39,10 +40,12 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
   const minimum = Number(root.dataset.minimum);
   if (Number.isFinite(minimum) && minimum > 0) check.disabled = false;
   sample.addEventListener('click', () => { document.querySelector('#sample-response')!.textContent = 'Review opened for Studio member. Nothing is saved or sent.'; });
+  document.querySelector('#locate')!.addEventListener('click', () => {sample.focus({preventScroll:true});sample.scrollIntoView({block:'center'});});
   check.addEventListener('click', () => {
-    const height = sample.getBoundingClientRect().height;
-    const pass = height >= minimum;
-    result.textContent = `${height.toFixed(1)}px measured — ${pass ? 'meets' : 'below'} this project's ${minimum}px minimum. ${pass ? 'This height check passes; other behavior is not assessed.' : 'Review the supplied correction next.'}`;
+    const {width,height} = sample.getBoundingClientRect();
+    const pass = height >= minimum && width >= minimum;
+    result.textContent = `${height.toFixed(1)}px measured — ${pass ? 'meets' : 'below'} this project's ${minimum}px minimum. ${pass ? 'Both dimensions pass. Focus and interaction are untested.' : 'Review the supplied correction next.'}`;
+    result.textContent += ' Width '+width.toFixed(1)+'px.';
     review.disabled = pass;
     if (sample.dataset.corrected) label.textContent = pass ? 'Correction rechecked' : 'Correction needs review';
   });

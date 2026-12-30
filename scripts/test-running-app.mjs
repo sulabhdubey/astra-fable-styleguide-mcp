@@ -57,6 +57,8 @@ try {
   assert.match(renderHtmlReport(good.result,good.targetPaths),/verification report/);assert.equal(compareReports(good.result.report,good.result).compatible,true);
   const broken = await runRunningCheck(resolve(reactRoot, 'project-broken.json')); assert.equal(broken.summary.status, 'fail'); assert.equal(broken.summary.findings.some(check => check.check === 'typography.fontSize' && check.status === 'fail'), true);
   assert.equal(broken.result.repair.candidates.length,1,'a verified declaration should map to source');
+  const origins=broken.summary.findings.filter(c=>c.check==='typography.fontSize').map(c=>c.origin);
+  assert.ok(origins.length && origins.every(origin=>origin?.source==='src/public/title.css'&&origin.expectedToken==='typography.fontSize.700'&&origin.property==='font-size'));
   const config=resolve(reactRoot,'project.json');
   await writeFile(stylePath,styleBefore.toString().replace('24px','20px'));
   await assert.rejects(runRunningCheck(config),/rebuild/, 'source changes cannot be checked against a stale copied stylesheet');

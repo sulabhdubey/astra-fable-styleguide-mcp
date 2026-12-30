@@ -31,7 +31,9 @@ export function evaluateDesignObservations(measurements) {
   const checks = [];
   const add = (measurement, check, ruleId, status, observed, expected, limitation) => {
     if(status==='not_checked')limitation=measurement.found!==true?'Configured target is missing or hidden in the measured state.':'Required computed style or viewport evidence was unavailable.';
-    checks.push({
+    const [group,property]=check.split('.');
+    const expectedToken=measurement[group]?.[property];
+    checks.push({...(typeof expectedToken==='string'?{expectedToken}:{}),
     check, ruleId, target: measurement.target, selector:measurement.selector, status, observed, expected, viewport: measurement.viewport, limitation,
     fix:status==='not_checked'?'Inspect visibility and selector matching in this state, then recheck.':status==='unsupported'?`Review manually: ${limitation}`:check==='overflow'?'Remove page overflow at the recorded viewport width.':check==='contrast'?'Meet the declared text contrast minimum on the measured surface.':`Match ${check} to the recorded canonical expected value.`
     });

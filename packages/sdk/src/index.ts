@@ -26,7 +26,11 @@ const PUBLIC_STYLE_TOOLS: ReadonlySet<string> = new Set(PUBLIC_STYLE_TOOL_NAMES)
 export interface StyleComplianceReport {
   /** Present on v0.2 servers; absent on the released v0.1 server. */
   status?: 'pass' | 'fail' | 'not_checked';
+  /** Applies only to the CSS scan. No browser measurements are implied. */
   compliant: boolean;
+  scope: 'css-tokens';
+  renderedStatus: 'not_checked';
+  nextStep: string;
   truncated?: boolean;
   violations: Array<{ ruleId: string; message: string; match: string; line?: number; column?: number }>;
   warnings: string[];

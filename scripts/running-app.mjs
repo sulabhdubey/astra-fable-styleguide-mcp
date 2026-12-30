@@ -1,4 +1,5 @@
 /* global document, getComputedStyle */
+import {coverage, measureButtons, sourceVerdict} from './component-review.mjs';
 import { createHash } from 'node:crypto';
 import {TextDecoder} from 'node:util';
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
@@ -68,7 +69,7 @@ async function canonicalFiles(root, prefix = '') {
   }
   return files;
 }
-async function bundledConstitution() {
+export async function bundledConstitution() {
   const files = await canonicalFiles(resolve(repository, 'spec'));
   const [button, dialog, rules, manifest] = ['components/button.json', 'components/dialog.json', 'accessibility/rules.json', 'manifest.json'].map(path => files[path]);
   const rawTokens = {};
@@ -76,7 +77,7 @@ async function bundledConstitution() {
   const tokens = Object.fromEntries(flattenTokenLeaves(rawTokens).map(({ path }) => [path, resolveToken(rawTokens, path)]));
   const base = createContract({ button, dialog, rules });
   const sha256 = digest(Buffer.from(`${canonicalize({ schemaVersion: 1, files })}\n`));
-  return { contract: { ...base, specSha256: sha256, specHashScope: 'SHA-256 of the complete bundled canonical snapshot', constitution: { name: manifest.name, version: manifest.version, sha256, scope: 'complete bundled canonical snapshot' } }, tokens, rules };
+  return { contract: { ...base, specSha256: sha256, specHashScope: 'SHA-256 of the complete bundled canonical snapshot', constitution: { name: manifest.name, version: manifest.version, sha256, scope: 'complete bundled canonical snapshot' } }, tokens, rules, rawTokens };
 }
 export function cssTokens(css) {
   return Object.fromEntries([...css.matchAll(/--([A-Za-z0-9-]+):\s*([^;]+);/g)].map(([, name, value]) => {
@@ -110,12 +111,19 @@ export async function loadRunningProject(configPath) {
   if(sourceName===buildName||sourceName.startsWith(buildName+'/')||buildName.startsWith(sourceName+'/'))throw new Error('Source and build directories must not overlap');
   if(new Set(config.identityFiles.map(path=>String(path).toLowerCase())).size!==config.identityFiles.length||config.identityFiles.some(path=>typeof path!=='string'||[sourceName,buildName].some(directory=>path.toLowerCase()===directory||path.toLowerCase().startsWith(directory+'/'))))throw new Error('Identity files must be unique and outside source/build directories');
   const journey = config.journey;
-  if (!journey || Object.keys(journey).some(key => !['buttons', 'trigger', 'dialog', 'name', 'dialogButtons', 'close', 'escapeAllowed', 'exceptionReason'].includes(key)) || !Array.isArray(journey.buttons) || !Array.isArray(journey.dialogButtons) || !journey.buttons.length || !journey.dialogButtons.length || [...journey.buttons, ...journey.dialogButtons, journey.trigger, journey.dialog, journey.close].some(value => !selector(value)) || !journey.buttons.includes(journey.trigger) || !journey.dialogButtons.includes(journey.close) || typeof journey.name !== 'string' || !journey.name.trim()) throw new Error('Invalid configured journey');
-  const journeyIds=[...journey.buttons,...journey.dialogButtons,journey.dialog];
+  const component = journey?.mode === 'buttons';
+  if (component) {
+    if (Object.keys(journey).some(k=>!['mode','buttons','stylesheet'].includes(k)) ||
+      !Array.isArray(journey.buttons) || !journey.buttons.length || journey.buttons.length>12 ||
+      !journey.buttons.every(selector) || config.repairStylesheets !== undefined) throw new Error('Expected one to twelve button IDs in observation-only component mode');
+    if (journey.stylesheet!==undefined && (!safeFile(journey.stylesheet) || !journey.stylesheet.endsWith('.css') ||
+        !journey.stylesheet.startsWith(config.sourceDirectory+'/'))) throw new Error('Unsafe component stylesheet');
+  } else if (!journey || Object.keys(journey).some(key => !['buttons', 'trigger', 'dialog', 'name', 'dialogButtons', 'close', 'escapeAllowed', 'exceptionReason'].includes(key)) || !Array.isArray(journey.buttons) || !Array.isArray(journey.dialogButtons) || !journey.buttons.length || !journey.dialogButtons.length || [...journey.buttons, ...journey.dialogButtons, journey.trigger, journey.dialog, journey.close].some(value => !selector(value)) || !journey.buttons.includes(journey.trigger) || !journey.dialogButtons.includes(journey.close) || typeof journey.name !== 'string' || !journey.name.trim()) throw new Error('Invalid configured journey');
+  const journeyIds=component?journey.buttons:[...journey.buttons,...journey.dialogButtons,journey.dialog];
   if(new Set(journeyIds).size!==journeyIds.length)throw new Error('Configured journey controls and dialog must have unique, non-overlapping IDs');
   if (!config.targetPaths || typeof config.targetPaths !== 'object' || Array.isArray(config.targetPaths)) throw new Error('Invalid target paths');
-  const targets = [...journey.buttons, ...journey.dialogButtons, 'dialog', 'page'];
-  if (!Array.isArray(config.measurements) || !config.measurements.length || config.measurements.length > 20) throw new Error('Invalid measurements');
+  const targets = component ? [...journey.buttons, 'page'] : [...journey.buttons, ...journey.dialogButtons, 'dialog', 'page'];
+  if (!Array.isArray(config.measurements) || (!component && !config.measurements.length) || config.measurements.length > 20) throw new Error('Invalid measurements');
   const measurementTargets=new Set(),measurementSelectors=new Set();
   for (const measurement of config.measurements) {
     const typography = measurement?.typography; const spacing = measurement?.spacing; const contrast = measurement?.contrast;
@@ -138,11 +146,19 @@ export async function loadRunningProject(configPath) {
   if (config.constitution) {
     const pinned = await loadPinnedConstitution(root, config.constitution);
     const bundle = JSON.parse(await readFile(resolve(root, config.constitution.path), 'utf8'));
-    constitution = { contract: pinned.contract, tokens: cssTokens(pinned.css), rules: bundle.files?.['accessibility/rules.json'] };
+    const rawTokens={};
+    for(const name of Object.keys(bundle.files).filter(path=>path.startsWith('tokens/')).sort())mergeObjects(rawTokens,bundle.files[name]);
+    constitution = {rawTokens, contract: pinned.contract, tokens: cssTokens(pinned.css), rules: bundle.files?.['accessibility/rules.json'] };
   } else constitution = await bundledConstitution();
   const measurements = config.measurements.map(value => ({ ...value, expected: expectedMeasurement(value, constitution.tokens, constitution.rules ?? { contrastPairs: [] }) }));
   project.contract = constitution.contract; project.measurements = measurements; project.identity = { before: await snapshotRunningProject(project) };
   project.repairStylesheets=[];
+  if (component && journey.stylesheet) {
+    const path=await contained(root,journey.stylesheet,'file');
+    const bytes=await readFile(path);
+    if(bytes.length>200000 || digest(bytes)!==project.identity.before.files['source/'+journey.stylesheet]) throw new Error('Stylesheet is oversized or missing from the project snapshot');
+    project.sourceCheck=sourceVerdict(new TextDecoder('utf-8',{fatal:true}).decode(bytes),constitution.rawTokens);
+  }
   if(config.repairStylesheets!==undefined) {
     if(!Array.isArray(config.repairStylesheets)||!config.repairStylesheets.length||config.repairStylesheets.length>10)throw new Error('Invalid repair stylesheets');
     const sources=new Set(),builds=new Set();
@@ -170,7 +186,7 @@ export function allowedRunningRequest(origin, url, method, buildPaths) {
     return method === 'GET' && target.origin === origin && !target.username && !target.password && target.search === '' && buildPaths instanceof Set && buildPaths.has(path);
   } catch { return false; }
 }
-async function collectMeasurements(page, measurements) {
+export async function collectMeasurements(page, measurements) {
   return page.evaluate(items => items.map(item => {
     const matches = [...document.querySelectorAll(item.selector)]; const viewport = { width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth };
     if (matches.length > 1) throw new Error(`Configured measurement selector must match exactly one element: ${item.selector}`);
@@ -206,17 +222,50 @@ export async function runRunningCheck(configPath, { launch } = {}) {
       if (Object.hasOwn(project.identity.before.files, key) && response.status() === 200) responseChecks.push(response.body().then(bytes => { if (digest(bytes) !== project.identity.before.files[key]) runtimeErrors++; }).catch(() => runtimeErrors++));
     }); });
     const page = await context.newPage(); await page.goto(project.config.url); await page.waitForLoadState('load');
-    const observations = await collectUiObservations(connectedTab(page), project.config.journey);
+    const component=project.config.journey.mode==='buttons';
+    const variants=[];
+    if(component) {
+      for (const scheme of ['light','dark']) for(const width of [1280,390]){
+        await page.setViewportSize({width,height:900});
+        await page.emulateMedia({colorScheme:scheme});
+        await page.goto(project.config.url);
+        await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        variants.push(await measureButtons(page,connectedTab(page),project,width,scheme));
+      }
+      await page.emulateMedia({colorScheme:'light'});
+    }
+    const observations = component ? variants[0].observations : await collectUiObservations(connectedTab(page), project.config.journey);
     const measured = [], repairObservations=[];
-    for (const width of [1280, 390]) { await page.setViewportSize({ width, height: 900 }); await page.goto(project.config.url); await page.waitForLoadState('load'); const current=await collectMeasurements(page, project.measurements);measured.push(...current);repairObservations.push(...await observeRepairCandidates(page,project,current)); }
+    if(project.measurements.length) for (const width of [1280, 390]) { await page.setViewportSize({ width, height: 900 }); await page.goto(project.config.url); await page.waitForLoadState('load'); const current=await collectMeasurements(page, project.measurements);measured.push(...current);repairObservations.push(...await observeRepairCandidates(page,project,current)); }
     await Promise.all(responseChecks);
     const after = await snapshotRunningProject(project); if (after.sha256 !== project.identity.before.sha256) throw new Error('Configured source, build, identity, or configuration changed during verification');
     if (runtimeErrors) throw new Error('Incomplete verification: blocked, redirected, failed, downloaded, or non-matching served resources');
-    const base = evaluateObservations(project.contract, observations, { artifactSha256: project.identity.before.sha256 }); const checks = [...base.checks, ...evaluateDesignObservations(measured)];
+    const base = evaluateObservations(project.contract, observations, { artifactSha256: project.identity.before.sha256 }); const checks = [
+      ...(project.sourceCheck?[project.sourceCheck]:[]),
+      ...(component?variants.flatMap(item=>item.checks):base.checks), ...evaluateDesignObservations(measured)
+    ];
     const candidates=[...new Map(repairObservations.filter(item=>checks.some(check=>check.target===item.target&&check.check===item.check&&check.status==='fail'&&check.viewport?.width===item.viewport)).map(item=>[item.id,item])).values()];
+    for (const item of repairObservations) {
+      const finding=checks.find(c=>c.target===item.target&&c.check===item.check&&c.status==='fail'&&c.viewport?.width===item.viewport);
+      const rule=project.config.measurements.find(m=>m.target===item.target);
+      if(!finding||!rule)continue;
+      const [group,property]=item.check.split('.');
+      const token=rule[group]?.[property];
+      if(token)finding.origin={source:item.path,sourceSha256:item.sourceSha256,selector:item.selector,property:item.property,
+        start:item.start,end:item.end,expectedToken:token,proof:item.proof};
+    }
     const repair=candidates.length?{schemaVersion:2,integration:'vite-preview',artifactSha256:base.artifactSha256,specSha256:base.specSha256,configHash:project.configHash,candidates}:null;
     const report = { ...base, status: reportStatus(checks), checks, repair, projectConfigurationSha256: project.configHash, runningApp: { integration: project.config.integration, origin, identity: project.identity.before, sourceMapping: 'Only repairStylesheets with byte-identical source/build assets and browser declaration intervention can authorize the listed CSS repairs. Other paths are labels.', viewports: [1280, 390], journeyViewport: 1280 }, limitations: [...base.limitations, 'Automatic running-app repairs support only literal font-size and padding-top in explicitly mapped, byte-identical plain ID stylesheets. Other findings require manual changes.', 'A repair changes source only. Rebuild the trusted Vite project and recheck before claiming correction.', 'Only same-origin GET resources are supported. Redirects, external resources, WebSockets, service workers and downloads make evidence incomplete.'] };
-    const summary = { status: report.status, artifactSha256: report.artifactSha256, specSha256: report.specSha256, checks: checks.length, findings: checks.filter(check => check.status !== 'pass'), exitCode: report.status === 'pass' ? 0 : report.status === 'fail' ? 1 : 2 };
+    if(component){
+      const rendered=coverage(checks.filter(c=>c.check!=='css-tokens'));
+      report.verification={scope:'configured-buttons',css:project.sourceCheck?.status??'not_requested',
+        rendered,overall:coverage(checks),schemes:['light','dark'],interaction:'keyboard-focus',
+        dialog:'not_requested',sourceBinding:'Selected source and served build are hashed separately. No source-to-build equivalence is inferred.'};
+      delete report.runningApp.journeyViewport;
+      report.limitations=['Button size, keyboard focus, focus contrast and page overflow at both sizes and schemes. Extra design measurements use light mode only.',
+        'No click, dialog or assistive technology checks. Source scanning is optional. No automatic repair.'];
+    }
+    const summary = { status: report.status, artifactSha256: report.artifactSha256, specSha256: report.specSha256, checks: checks.length, findings: checks.filter(check => check.status !== 'pass'), exitCode: component && coverage(checks).unverified ? 2 : report.status === 'pass' ? 0 : report.status === 'fail' ? 1 : 2 };
     return { result: { report, repair, observations, measurements: measured, identity: project.identity.before }, summary, targetPaths: project.config.targetPaths };
   } finally { await browser.close(); }
 }

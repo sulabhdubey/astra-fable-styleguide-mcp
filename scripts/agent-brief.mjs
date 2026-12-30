@@ -21,7 +21,8 @@ function viewport(check) {
 /** Stable selection identity. Status, observed values and source text are excluded. */
 export function findingId(check) {
   if(!object(check)||!['ruleId','check','target'].every(field=>identityText(check[field])))throw new Error('Invalid finding check identity');
-  return digest([check.ruleId,check.check,check.target,viewport(check)]);
+  if(check.scheme!==undefined&&!['light','dark'].includes(check.scheme))throw new Error('Invalid color scheme');
+  return digest([check.ruleId,check.check,check.target,viewport(check),...(check.scheme?[check.scheme]:[])]);
 }
 
 function relativeLabel(value,{root=false}={}) {
@@ -96,18 +97,19 @@ export function createAgentBrief({report,targetPaths={},selectedIds,project='.'}
     const id=findingId(check),field=`findings.${id}`;
     const source=relativeLabel(Object.hasOwn(targetPaths,check.target)?targetPaths[check.target]:undefined);
     if(source===null)omit(field+'.source','Missing or unsafe relative source label');
-    return {id,ruleId:check.ruleId,check:check.check,target:check.target,selector:check.selector??null,status:check.status,
+    return {id,...(check.scheme?{scheme:check.scheme}:{}),ruleId:check.ruleId,check:check.check,target:check.target,selector:check.selector??null,status:check.status,
       evidenceKind:check.status==='fail'?'observed':'unverified',source,sourceIsRepairAuthorization:false,viewport:viewport(check),
       observed:data(check.observed,field+'.observed'),expected:data(check.expected,field+'.expected'),
       guidance:data(check.fix,field+'.guidance'),limitation:data(check.limitation,field+'.limitation')};
   });
   const coverage=summarizeCoverage(report);
+  const story=report.browserScope?.integration==='storybook-portable'?data({id:report.browserScope.selection?.storyId,rules:report.browserScope.selection?.rules,states:report.browserScope.states,versions:report.browserScope.versions},'scope.story'):undefined;
   const limitations=(report.limitations??[]).map((value,index)=>data(value,`limitations[${index}]`));
   limitations.push('Counts describe recorded checks, not the fraction of the application covered. Other routes, targets, viewport sizes and unexercised states remain untested.');
   const payload={schemaVersion:1,kind:'stylecon-agent-brief',project:projectLabel,
     bindings:Object.fromEntries(['artifactSha256','specSha256','projectConfigurationSha256'].map(field=>[field,report[field]])),
     scope:{total:coverage.total,evaluated:coverage.evaluated,counts:coverage.counts,selected:findings.length,
-      journeyViewport:report.runningApp?.journeyViewport??report.browserScope?.journeyViewport??null,measurementViewports:coverage.widths},
+      journeyViewport:report.runningApp?.journeyViewport??report.browserScope?.journeyViewport??null,measurementViewports:coverage.widths,...(story===undefined?{}:{story})},
     findings,incomplete:{total:coverage.counts.not_checked+coverage.counts.unsupported,selected:findings.filter(check=>['not_checked','unsupported'].includes(check.status)).length,notChecked:coverage.counts.not_checked,unsupported:coverage.counts.unsupported},
     limitations,omissions,repairAuthorized:false,freshnessVerified:false,
     authority:'Historical guidance only. This brief grants no repair, tool execution, publication or release authority. Source labels do not prove a writable source mapping.',

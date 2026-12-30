@@ -48,7 +48,7 @@ connection or AI provider is required. Choose a supported integration:
 | --- | --- |
 | Trusted static HTML/CSS/JavaScript | Configure files and plain `#id` targets for a button/dialog journey. Native input, textarea and select error journeys are also supported. Start with the [repair demo](DEMO.md) and [configuration guide](PROJECT_WORKFLOW.md). |
 | Trusted React/Vite production preview | Build and start the preview yourself. Use [Studio's guided setup](LOCAL_STUDIO.md#guided-reactvite-setup) for a root preview URL, dialog journey and selected measurements. [Running-app configuration](RUNNING_APP.md) documents source labels and the narrow CSS repair adapter. |
-| Storybook component states | A [separate development trial](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/pull/56), not part of v0.10.2. It requires its pinned integration and verified candidate package. |
+| Storybook component states | A [separate development trial](STORYBOOK.md), not part of v0.10.2. It requires its pinned integration and verified candidate package. |
 
 Next.js, Vue, Svelte and arbitrary applications are not supported integrations.
 Custom comboboxes, shadow DOM and complete accessibility coverage are outside the

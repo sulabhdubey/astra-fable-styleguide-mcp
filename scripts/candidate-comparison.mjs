@@ -9,7 +9,7 @@ function normalize(value) {
   return value;
 }
 const digest=value=>createHash('sha256').update(canonical(value)).digest('hex');
-const key=check=>canonical([check.ruleId,check.check,check.target,check.viewport?.width??null]);
+const key=check=>canonical([check.ruleId,check.check,check.target,check.viewport?.width??null,check.scheme??null]);
 const ordered=report=>[...report.checks].sort((a,b)=>key(a).localeCompare(key(b)));
 function requirement(check) {
   if(Object.hasOwn(check,'expected'))return check.expected;

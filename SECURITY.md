@@ -59,3 +59,7 @@ Astro 7.4.7 resolves `http-cache-semantics@4.3.0`. The regression cases original
 The pnpm patch in `patches/http-cache-semantics@4.3.0.patch` requires synchronous revalidation whenever the policy's effective maximum age is zero. This prevents client `max-stale` and `stale-while-revalidate` from reviving security-zeroed entries. It conservatively disables stale reuse of all zero-age policies; normal fresh caching and positive-age stale allowances remain supported.
 
 The previous advisory exception has been removed. `tests/http-cache-security.test.mjs` exercises the actual Astro-resolved dependency with cookie-bearing, no-cache and no-store responses plus public-cache controls. CI runs those regressions before dependency audit. Remove the patch only when these regressions pass against an unpatched upstream replacement. All registry advisories remain blocking.
+
+## Development toolchain
+
+Repository checks require Node 22.13+ for ESLint 10 and use minimatch 11 with the named API. The Node static adapter regression remains covered. The starter has a separate npm lock and audit.

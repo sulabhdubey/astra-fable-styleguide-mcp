@@ -6,7 +6,7 @@ import {compareReports} from './html-report.mjs';
 import {loadProject,snapshotProject} from './project-workflow.mjs';
 import {loadRunningProject} from './running-app.mjs';
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width??null]);
+const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width??null,c.scheme??null]);
 const md=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/[\\`*_{}[\]()#+.!|@]/g,c=>`&#${c.charCodeAt(0)};`).replace(/[\r\n]+/g,' ');
 const textInput=path=>/\.(?:css|html|js|cjs|mjs|jsx|ts|tsx|json|txt)$/i.test(path);
 
@@ -46,7 +46,7 @@ export function renderPrSummary(comparison) {
   if(!comparison.compatible)return heading+`**Comparison unavailable.** ${md(comparison.reason)}\n\nExit status: 2 (incomplete).\n`;
   const groups=[['New violations',comparison.newViolations],['Resolved',comparison.resolved],['Existing violations',comparison.existingViolations],['Incomplete / unsupported',comparison.incomplete]];
   const detail=value=>md(JSON.stringify(value??'not recorded').slice(0,1000));
-  return heading+groups.map(([name,checks])=>`### ${name}: ${checks.length}\n\n`+(checks.length?checks.map(c=>`- **${md(c.ruleId)}** · ${md(c.target)} · ${md(c.check)}: ${md(c.status)}. ${md(c.fix)}\n  - Observed: ${detail(c.observed)}\n  - Expected: ${detail(c.expected)}`).join('\n'):'None recorded.')+'\n').join('\n')+`\nExit status: ${comparison.exitCode}. Findings apply to configured checks only. Receipts are not signed attestations.\n`;
+  return heading+groups.map(([name,checks])=>`### ${name}: ${checks.length}\n\n`+(checks.length?checks.map(c=>`- **${md(c.ruleId)}** · ${md(c.target)} · ${md(c.check)}${c.scheme?' · '+md(c.scheme)+' '+md(c.viewport?.width)+'px':''}: ${md(c.status)}. ${md(c.fix)}\n  - Observed: ${detail(c.observed)}\n  - Expected: ${detail(c.expected)}`).join('\n'):'None recorded.')+'\n').join('\n')+`\nExit status: ${comparison.exitCode}. Findings apply to configured checks only. Receipts are not signed attestations.\n`;
 }
 
 export async function captureGitEvidence(configPath,check) {

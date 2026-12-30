@@ -14,6 +14,7 @@ Use it when a screen works but its design has drifted: a button is too small, a 
 | --- | --- | --- |
 | Give your coding agent a consistent design reference | **Hosted MCP**, the connection between your agent and the rule server | Tokens, component rules and checks of submitted text/values. It does not open your app or inspect local files. |
 | Check a supported page and review a correction | **Local CLI or Studio**, a browser interface running on your machine | Rendered findings with the element, expected rule and observed value; supported repair previews, rechecks and undo. No AI provider is required. |
+| Try a React story in isolation | [Storybook trial guide](docs/STORYBOOK.md) | Inspect the stack, measure a trusted story at two widths and recheck a manual edit. Check the trial package for available commands. |
 | Experiment with two agents reviewing design proposals | **Astra + Fable collaboration** | Independent proposals, cross-review and approval of an exact candidate. Optional and experimental; not required for either workflow above. |
 
 **Start small:** [try the browser demo](https://sulabhdubey.github.io/astra-fable-styleguide-mcp/demo/), then follow [one first-use path](docs/START_HERE.md). The released local checker supports configured static pages and trusted React/Vite production previews. Check [the scope](#supported-scope) before adapting a project.
@@ -55,9 +56,11 @@ flowchart LR
 
 For an individual developer, this makes selected design mismatches inspectable before accepting a change. For a design-system maintainer, it connects approved rules to agent instructions and browser measurements. For a reviewer, it records which source and rules were checked and what remains incomplete. Reduced review effort is a benefit to evaluate in your project, not a measured savings claim.
 
+For the development build, see [component checks and team review](docs/COMPONENT_REVIEW.md) and the [Storybook trial](docs/STORYBOOK.md).
+
 ## Start locally
 
-Use **Node 22.12+**, Git and **pnpm 10.34.5** for this source-checkout path:
+Use **Node 22.13+**, Git and **pnpm 10.34.5** for this source-checkout path:
 
 ```sh
 git clone https://github.com/sulabhdubey/astra-fable-styleguide-mcp.git
@@ -140,7 +143,7 @@ A changed candidate invalidates prior approvals. Unresolved requirements and pen
 
 **Can I use my team's design rules?** Yes: [create a reviewed constitution](docs/CONSTITUTION_AUTHORING.md), then [pin and adopt it locally](docs/INDIVIDUAL_AND_TEAM_WORKFLOWS.md). The public MCP serves this project's published constitution; local rule adoption does not change that shared endpoint.
 
-**Does it replace Storybook or a full accessibility audit?** No. It measures selected, explicitly configured rules and journeys. The [Storybook development trial](https://github.com/sulabhdubey/astra-fable-styleguide-mcp/pull/56) is separate from the v0.10.2 release. Unsupported checks remain incomplete; arbitrary JSX repair is not supported.
+**Does it replace Storybook or a full accessibility audit?** No. It measures selected, explicitly configured rules and journeys. The [Storybook development trial](docs/STORYBOOK.md) is separate from the v0.10.2 release. Unsupported checks remain incomplete; arbitrary JSX repair is not supported.
 
 **What has been demonstrated?** [Internal client trials](docs/CLIENT_TRIALS.md) show coding agents retrieving rules and reacting to findings, with failures recorded. The [repair demo](docs/DEMO.md) demonstrates a bounded browser-check and correction workflow. These are engineering examples, not evidence of widespread customer adoption. The [developer pilot](docs/DEVELOPER_PILOT.md) defines the repeat-use evidence still needed.
 

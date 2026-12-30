@@ -21,6 +21,9 @@ try{
     assert.equal((await client.checkStyleCompliance('button{padding:var(--space-4)}')).status,'pass');
     const bad=await client.checkStyleCompliance('button{padding:13px}');
     assert.equal(bad.status,'fail');
+    const small=await client.checkStyleCompliance('button{width:24px;height:24px}');
+    assert.equal(small.scope,'css-tokens');
+    assert.equal(small.renderedStatus,'not_checked');
     assert.ok(bad.violations.some(v=>v.ruleId==='STYLE-SPACE-001'));
     console.log(JSON.stringify({ok:true,health:body,tools:tools.length,cssControls:2}));
   } finally {await client.close();}
