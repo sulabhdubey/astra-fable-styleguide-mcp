@@ -51,6 +51,7 @@ export async function doctor(input,{launch}={}){
       add('build',built,'Review the project build script, then run npm run build in the starter project.');
       try{project=await loadStorybookProject(configPath);add('configuration',true);}catch{add('configuration',false,'Check the supported version pins, source files, build and identity files in project.json. No preview request was made.');}
       if(project){
+        add('freshness',project.fresh,'Source and preview build do not match. Rebuild with the supplied build plugin, then recheck.');
         let matching=false;try{matching=await previewMatches(project.config.url,await readFile(join(project.root,project.config.buildDirectory,'index.html')));}catch{/* Fixed diagnostic; do not reflect server responses. */}
         add('preview',matching,'Run npm run preview in a second terminal. Use the configured loopback port and rebuild/restart if the served index differs. Redirects are rejected.');
       }

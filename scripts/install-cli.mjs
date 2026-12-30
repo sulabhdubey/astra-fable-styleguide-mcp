@@ -2,7 +2,7 @@ import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {resolve,basename,join,dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 
 function tarNumber(header,start,length) {
@@ -59,7 +59,15 @@ export async function installVerifiedArchive(archivePath,checksumPath,destinatio
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try {
-    const args=process.argv.slice(2);if(args.length!==3)throw new Error('Usage: node install-cli.mjs <reviewed-cli.tgz> <trusted-SHA256SUMS> <new-consumer-directory>');
-    console.log(JSON.stringify(await installVerifiedArchive(...args),null,2));
+    const args=process.argv.slice(2);const start=args.length===4&&args[3]==='--start';
+    if(!start&&args.length!==3)throw new Error('Usage: node install-cli.mjs <reviewed-cli.tgz> <trusted-SHA256SUMS> <new-consumer-directory> [--start]');
+    const receipt=await installVerifiedArchive(...args.slice(0,3));
+    if(!start)console.log(JSON.stringify(receipt,null,2));
+    else{
+      const root=resolve(args[2]);
+      const entry=join(root,'node_modules/@styleconstitution/cli',receipt.package.bin);
+      const {startStoryTrial,announceTrial}=await import(pathToFileURL(join(dirname(entry),'runtime/scripts/story-start.mjs')).href);
+      announceTrial(await startStoryTrial(join(root,'starter')));
+    }
   } catch(error){console.error(error.message);process.exitCode=2;}
 }

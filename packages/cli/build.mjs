@@ -21,7 +21,7 @@ files.push('scripts/dembrandt-tokens.mjs','scripts/dembrandt-browser.mjs');
 files.push('scripts/agent-brief.mjs','scripts/evidence-current.mjs','scripts/studio-history.mjs','scripts/constitution-adoption.mjs');
 files.push('scripts/review-packet.mjs');
 files.push('scripts/candidate-comparison.mjs');
-files.push('scripts/storybook-check.mjs','scripts/storybook-onboarding.mjs','scripts/story-adoption.mjs','packages/cli/storybook/harness.mjs','packages/cli/storybook/assets.mjs');
+files.push('scripts/story-review.mjs','scripts/story-start.mjs','scripts/storybook-check.mjs','scripts/storybook-onboarding.mjs','scripts/story-adoption.mjs','packages/cli/storybook/harness.mjs','packages/cli/storybook/assets.mjs');
 for(const path of files){const destination=resolve(output,'runtime',path);await mkdir(dirname(destination),{recursive:true});await copyFile(resolve(root,path),destination);}
 await cp(resolve(root,'spec'),resolve(output,'runtime/spec'),{recursive:true});
 await copyStarterFiles(resolve(root,'packages/cli/storybook/starter'),resolve(output,'runtime/packages/cli/storybook/starter'));

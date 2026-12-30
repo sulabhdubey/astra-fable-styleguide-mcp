@@ -2,6 +2,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {constants} from 'node:fs';
 import {lstat,mkdir,open,opendir,realpath} from 'node:fs/promises';
 import {resolve,relative,isAbsolute,parse,sep,win32} from 'node:path';
+import {storyComparison,isStory} from './story-review.mjs';
 import {compareReports} from './html-report.mjs';
 import {compareCandidates} from './candidate-comparison.mjs';
 
@@ -228,7 +229,7 @@ export async function openStudioHistory({workspace,evidenceDirectory}) {
       const unresolvedViolations=incomplete.filter(check=>prior.get(checkKey(check)).status==='fail');
       const counts={newViolations:newViolations.length,existingViolations:existingViolations.length,resolved:resolved.length,incomplete:incomplete.length,unresolvedViolations:unresolvedViolations.length,
         priorIncomplete:previous.checks.filter(check=>['not_checked','unsupported'].includes(check.status)).length};
-      return {...binding,...result,newViolations,existingViolations,resolved,incomplete,unresolvedViolations,counts,exitCode:incomplete.length?2:newViolations.length||existingViolations.length?1:0};
+      return {...binding,...result,...(isStory(current)?{story:storyComparison(base.checked.result,head.checked.result)}:{}),newViolations,existingViolations,resolved,incomplete,unresolvedViolations,counts,exitCode:incomplete.length?2:newViolations.length||existingViolations.length?1:0};
     }
   };
 }

@@ -24,15 +24,21 @@ async function optionalJson(root,name){
   catch(error){return error.code==='ENOENT'?null:false;}
 }
 // Hints only. Do not evaluate a repository's config, import its modules or install anything.
-function reviewInputs(sources,target){
+export function reviewInputs(sources,target){
   const names=new Set(sources.map(([name])=>name));
   const warnings=new Set();
   for(const [name,body] of sources){
+    if(/\b(?:decorators|\w*Provider|useContext|useTheme|useRouter|useTranslation)\b/.test(body))
+      warnings.add('Review providers and decorators. Recreate required context in the isolated story and compare it with the original.');
+    if(/\bclassName\b|var\(--|\.s?css\b/.test(body))
+      warnings.add('Check global styles and variables. Include the matching local CSS and verify its import in the copy.');
+    if(/\bimport\s*\(\s*[^'"]|import\.meta\.env|process\.env/.test(body))
+      warnings.add('Review dynamic imports and build configuration. Replace runtime services with trusted local fixtures.');
     for(const m of body.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\(\s*|@import\s*)['"]([^'"\r\n]+)['"]/g)){
       const request=m[1];
       if(!request.startsWith('.')){
         if(!manifestNames.some(n=>request===n||request.startsWith(n+'/')))
-          warnings.add('Review external packages and aliases. The starter includes only the reference stack.');
+          warnings.add('Review external packages and aliases. Resolve dependencies and configure missing paths in the copy. The starter includes only the reference stack.');
         continue;
       }
       const path=posix.join(posix.dirname(name),request);
@@ -40,7 +46,7 @@ function reviewInputs(sources,target){
         warnings.add('A relative import may be missing. Check companion files, styles and assets before building.');
     }
   }
-  if(!sources.some(([,text])=>text.includes('"'+target.slice(1)+'"')||text.includes("'"+target.slice(1)+"'")))
+  if(target!=='auto'&&!sources.some(([,text])=>text.includes('"'+target.slice(1)+'"')||text.includes("'"+target.slice(1)+"'")))
     warnings.add('The target ID was not found as a literal. Verify the rendered ID or add it to the copy.');
   return [...warnings];
 }
@@ -142,7 +148,7 @@ export async function inspectStories(input){
 
 // Create a new, separate build. Never import a user module or run their build here.
 export async function prepareStoryCopy(input,destination,entry,id,target,companions=[]){
-  if(!isAbsolute(destination)||!storyName.test(entry)||!/^[a-z][a-z0-9-]{0,99}$/.test(id)||!/^#[A-Za-z][\w-]{0,99}$/.test(target))
+  if(!isAbsolute(destination)||!storyName.test(entry)||!/^[a-z][a-z0-9-]{0,99}$/.test(id)||target!=='auto'&&!/^#[A-Za-z][\w-]{0,99}$/.test(target))
     throw Error('Provide a new absolute directory, story file, composed story ID and quoted #element ID');
   const root=await realpath(input),parent=await realpath(dirname(destination));
   const targetDir=join(parent,basename(destination));
@@ -166,9 +172,10 @@ export async function prepareStoryCopy(input,destination,entry,id,target,compani
   const starter=fileURLToPath(new URL('../packages/cli/storybook/starter/',import.meta.url));
   const template=file=>readFile(join(starter,file),'utf8');
   const config=JSON.parse(await template('project/project.json'));
+  if(target==='auto')target='#stylecon-unassigned';
   const measurement=config.stories[0].measurements[0];
   if(!matchesStoryStack(config.versions))throw Error('Unsupported starter template');
-  config.stories=[{id,name:id,source:'src/selected/'+entry,measurements:[{...measurement,selector:target,target}]}];
+  config.stories=[{id,name:id,ruleReviewRequired:true,source:'src/selected/'+entry,measurements:[{...measurement,selector:target,target}]}];
   const main=(await template('project/src/main.mjs')).replace('./Components.stories.mjs','./selected/'+entry);
   const vite=(await template('project/vite.config.mjs')).replace('export default {',"export default {oxc:{jsx:{runtime:'automatic'}},");
   await mkdir(targetDir,{mode:0o700});
@@ -179,7 +186,7 @@ export async function prepareStoryCopy(input,destination,entry,id,target,compani
   };
   await put('.gitignore','*\n');
   await mkdir(join(targetDir,'evidence'));
-  for(const file of ['PILOT_FEEDBACK.md','project/index.html','project/package.json','project/package-lock.json','project/src/harness.mjs'])await put(file,await template(file));
+  for(const file of ['PILOT_FEEDBACK.md','project/index.html','project/package.json','project/package-lock.json','project/src/harness.mjs','project/proof.mjs'])await put(file,await template(file));
   for(const [name,text] of sources)await put('project/src/selected/'+name,text);
   await put('project/src/main.mjs',main);
   await put('project/vite.config.mjs',vite);
@@ -190,12 +197,11 @@ export async function prepareStoryCopy(input,destination,entry,id,target,compani
     'This uses the reference stack, not the source dependencies or preview decorators. Supply missing styles, decorators and dependencies in this copy before judging fidelity. Check that the selected ID identifies the intended element exactly once.',
     ...warnings.map(message=>'- '+message),'',
     'These hints cover simple literal imports only. Check preview styles, aliases, providers and dynamic imports manually.',
-    'Review the two measurement tokens in project/project.json. Choose the rules appropriate to this component.',
+    'Initial checks stay incomplete until you choose a target and approve both tokens in Studio. Run checks once for a preview, open the target picker, confirm and rerun. For manual setup review project/project.json, set the selector, target and approved tokens, then remove ruleReviewRequired.',
     'From this folder, run each command separately. Start with the installed stylecon CLI on PATH.','',
     '    cd project','    npm ci --ignore-scripts','    npm run build','    npm run preview','',
     'In a second terminal at the generated folder:','',
     '    stylecon browser-install','    stylecon doctor project',
-    '    stylecon check project --story '+id+' --rules typography,spacing',
     '    stylecon studio project --evidence evidence','',
     'Inspect the evidence. Edit the copy in project/src/selected, rebuild and recheck the same story. Transfer useful edits manually after review. The original repository is never synchronized. Stop both servers with Ctrl+C. Keep feedback and screenshots private.'
   ].join('\n'));

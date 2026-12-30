@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
-import {readFile,writeFile,readdir,realpath,stat} from 'node:fs/promises';
+import {readFile,writeFile,readdir,realpath,stat,lstat,rename} from 'node:fs/promises';
 import {resolve,relative,isAbsolute,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runCheck,formatReport} from './standalone-check.mjs';
@@ -12,6 +12,7 @@ import {importCssSuggestions,createConstitutionCandidate,exportConstitutionCandi
 import {createAgentBrief,renderAgentBrief,findingId} from './agent-brief.mjs';
 import {assertCurrentReport} from './evidence-current.mjs';
 import {createReviewPacket,renderReviewPacket} from './review-packet.mjs';
+import {changedInputs,reviewedMeasurement,storyComparison,isStory,completeStory} from './story-review.mjs';
 import {openStudioHistory} from './studio-history.mjs';
 import {loadStorybookProject,validateStorySelection} from './storybook-check.mjs';
 import {pinConstitution} from './constitution.mjs';
@@ -101,6 +102,7 @@ export async function startStudio({workspace,evidenceDirectory,port=0,check=runC
     }
     if(body.action==='init') {const result=await initProject(projectDirectory,body.options);sessions.delete(projectDirectory);return result;}
     // A new attempt supersedes prior check/preview evidence even when it fails.
+    const prior=sessions.get(projectDirectory);
     if(body.action==='check')sessions.set(projectDirectory,{receipt:sessions.get(projectDirectory)?.receipt});
     await pathWithin(relative(root,config));
     if(body.action==='config') {const raw=await readFile(config,'utf8');if(raw.length>32_000)throw new Error('Configuration too large');return JSON.parse(raw);}
@@ -112,6 +114,38 @@ export async function startStudio({workspace,evidenceDirectory,port=0,check=runC
       return {stories:loaded.config.stories.map(story=>({id:story.id,name:story.name,rules:['typography','spacing','contrast'].filter(group=>story.measurements.some(item=>item[group]))})),selection};
     }
     const state=sessions.get(projectDirectory)??{};
+    if(body.action==='story-save'){
+      if(!state.picker||state.binding!==body.binding)throw Error('Run the preview again before choosing rules.');
+      const {project:loaded}=await assertCurrentReport(config,state.result.report);
+      const storyId=state.result.report.browserScope.selection.storyId;
+      const story=loaded.config.stories.find(item=>item.id===storyId);
+      story.measurements=[reviewedMeasurement(state.picker,body.choice)];
+      delete story.ruleReviewRequired;
+      const original=await readFile(config);
+      const info=await lstat(config);
+      const updated=JSON.stringify(loaded.config,null,2)+'\n';
+      if(!info.isFile()||info.nlink!==1||updated.length>32000||createHash('sha256').update(original).digest('hex')!==loaded.configHash)
+        throw Error('Configuration changed or unsafe. Recheck first.');
+      const id=randomBytes(12).toString('hex');
+      const staged=config+'.'+id+'.tmp';
+      await writeFile(resolve(evidence,'prior-'+id+'.json'),original,{flag:'wx',mode:0o600});
+      await writeFile(staged,updated,{flag:'wx',mode:0o600});
+      if(!(await readFile(config)).equals(original))throw Error('Configuration changed. Recheck before saving.');
+      await rename(staged,config);
+      sessions.delete(projectDirectory);
+      return {storyId};
+    }
+    if(body.action==='story-changes'){
+      if(!state.handoff||body.brief!==state.handoff.brief)throw Error('Prepare the selected findings first.');
+      const loaded=await loadStorybookProject(config);
+      const report=state.result.report;
+      if(loaded.configHash!==report.browserScope.configurationSha256||loaded.contract.specSha256!==report.specSha256)
+        throw Error('Configuration or constitution changed. Start a new check.');
+      const paths=changedInputs(state.handoff.files,loaded.identity.before.files);
+      const review={brief:body.brief,artifact:loaded.identity.before.sha256,paths};
+      state.reviewed=loaded.fresh&&paths.length?hash(review):null;
+      return {paths,fresh:loaded.fresh,binding:state.reviewed};
+    }
     if(body.action==='adopt-preview') {
       delete state.adoption;
       const options={snapshotPath:body.snapshotPath,evidenceDirectory:evidence};
@@ -125,9 +159,13 @@ export async function startStudio({workspace,evidenceDirectory,port=0,check=runC
     }
     if(body.action==='brief') {
       if(!state.result?.report)throw new Error('Run checks in this session before preparing a brief');
-      await assertCurrentReport(config,state.result.report);
+      const current=await assertCurrentReport(config,state.result.report);
       const brief=createAgentBrief({report:state.result.report,targetPaths:state.targetPaths,selectedIds:body.selectedIds,project:projectLabel});
-      return {brief,text:renderAgentBrief(brief)};
+      if(completeStory(state.result.report)){
+        state.handoff={files:current.project.identity.before.files,brief:brief.briefSha256};
+        delete state.reviewed;
+      }
+      return {brief,text:renderAgentBrief(brief),reviewable:Boolean(state.handoff)};
     }
     if(['review-preview','review-download'].includes(body.action)) {
       if(!state.result?.report)throw new Error('Run checks in this session before preparing a review packet');
@@ -146,11 +184,22 @@ export async function startStudio({workspace,evidenceDirectory,port=0,check=runC
       const saved=await history.list({project:projectLabel});
       if(saved.entries.length>=saved.limit)throw new Error('History has reached 100 runs for this project. Keep this evidence and restart Studio with another private evidence directory.');
       const checked=await check(config,{selection:body.selection});
+      if(body.reviewed!==undefined){
+        if(!prior?.reviewed||body.reviewed!==prior.reviewed||body.approved!==true)throw Error('Review the changes first.');
+        const {project:loaded}=await assertCurrentReport(config,checked.result.report);
+        const review={brief:prior.handoff.brief,artifact:checked.result.report.artifactSha256,
+          paths:changedInputs(prior.handoff.files,loaded.identity.before.files)};
+        if(hash(review)!==prior.reviewed||!storyComparison(prior.result,checked.result).compatible)
+          throw Error('The reviewed build changed or evidence is incomplete. Start a new check.');
+      }
       const id=randomBytes(10).toString('hex');
       await writeFile(resolve(evidence,id+'.json'),JSON.stringify(checked.result,null,2)+'\n',{flag:'wx',mode:0o600});
       await writeFile(resolve(evidence,id+'.html'),formatReport(checked.result,checked.targetPaths,'html'),{flag:'wx',mode:0o600});
       const historyEntry=await history.save({project:projectLabel,checked});
-      sessions.set(projectDirectory,{...checked,receipt:state.receipt});return {...checked,reportFile:id+'.html',historyEntry,findingIds:checked.result.report.checks.map(findingId)};
+      const binding=isStory(checked.result.report)?hash([id,checked.result.report,checked.picker]):null;
+      const comparison=isStory(checked.result.report)&&isStory(prior?.result?.report)?storyComparison(prior.result,checked.result):null;
+      sessions.set(projectDirectory,{...checked,binding,receipt:state.receipt});
+      return {...checked,binding,comparison,previousBinding:prior?.binding,reportFile:id+'.html',historyEntry,findingIds:checked.result.report.checks.map(findingId)};
     }
     if(body.action==='undo') {
       if(!state.receipt)throw new Error('No correction from this session is available to undo');

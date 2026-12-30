@@ -1,3 +1,4 @@
+import {isStory,storyComparison} from './story-review.mjs';
 import {summarizeCoverage,describeTarget} from './report-coverage.mjs';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const statuses=['pass','fail','unsupported','not_checked'];
@@ -22,6 +23,10 @@ export function compareReports(current,previous) {
   if(!validReport(current)||!validReport(before)||current.specSha256!==before.specSha256||
       !/^[a-f0-9]{64}$/.test(current.projectConfigurationSha256)||current.projectConfigurationSha256!==before.projectConfigurationSha256) {
     return {compatible:false,reason:'Rules, project configuration, or evidence bindings differ or are missing. Run both checks with the same pinned setup.'};
+  }
+  if(current!==before&&(isStory(current)||isStory(before))){
+    const pair=storyComparison({report:before},{report:current});
+    if(!pair.compatible)return pair;
   }
   const checks=new Map(before.checks.map(check=>[key(check),check]));
   if(checks.size!==current.checks.length||current.checks.some(check=>!checks.has(key(check))))return {compatible:false,reason:'The recorded check coverage differs.'};

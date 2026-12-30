@@ -126,7 +126,7 @@ function showStoryAction(report,historical,previous){
   const failures=report.checks.filter(c=>c.status==='fail');
   const incomplete=report.checks.filter(c=>!['pass','fail'].includes(c.status));
   const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width,c.expected]);
-  const key=JSON.stringify([project,report.specSha256,report.projectConfigurationSha256,report.browserScope.browserVersion]);
+  const key=JSON.stringify([project,report.specSha256,report.projectConfigurationSha256,report.browserScope,report.checks.map(identity)]);
   let delta='';
   if(previous){
     if(previous.key!==key)delta=' Scope changed. No comparison.';
@@ -144,7 +144,12 @@ function showStoryAction(report,historical,previous){
 function showResult(data,{historical=false,previous}={}){
   clearBrief();clearReview();$('review-handoff').hidden=historical;selectedFindings=new Set();$('results').hidden=false;
   $('result-status').textContent=data.summary.status;$('result-status').dataset.status=data.summary.status;
-  const report=data.result.report;showStoryAction(report,historical,previous);showCoverage(report);$('finding-detail').hidden=true;
+  const report=data.result.report;
+  const same=previous?.binding&&previous.binding===data.previousBinding;
+  showStoryAction(report,historical,same?previous:null);
+  showPicker(historical?null:data);
+  showPair($('story-pair'),same?data.comparison:null,previous?.images,data.result.previews);
+  if(lastStory){lastStory.images=data.result.previews;lastStory.binding=data.binding;}showCoverage(report);$('finding-detail').hidden=true;
   $('story-images').replaceChildren();$('story-previews').hidden=!data.result.previews?.length;
   for(const preview of data.result.previews??[]){const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');image.src='data:image/png;base64,'+preview.png;image.alt=`Recorded story viewport excerpt at ${preview.width}px with failing elements outlined`;caption.textContent=`${preview.width}px · ${historical?'historical':'recorded'} state`;figure.append(image,caption);$('story-images').append(figure);}
   $('result-title').textContent=`${historical?'Historical observation · ':''}${report.checks.length} configured checks`;
@@ -176,7 +181,7 @@ function showResult(data,{historical=false,previous}={}){
 }
 $('refresh').onclick=()=>perform(projects);$('project').onchange=()=>perform(selectProject);
 function clearCheckEvidence(keepAnswers=false){lastStory=undefined;resetFeedback();if(!keepAnswers)$('pilot-fields').reset();$('pilot-feedback').open=false;previewHash='';clearBrief();clearReview();selectedFindings=new Set();for(const id of ['results','finding-detail','correction','preview','agent-handoff','review-handoff'])$(id).hidden=true;}
-async function checkProject(){const previous=lastStory;clearCheckEvidence(true);clearAdoption();$('history-comparison').hidden=true;const result=await api('check',{project,selection:storySelection()});await refreshHistory();showResult(result,{previous});}
+async function checkProject(review={}){const previous=lastStory;clearCheckEvidence(true);clearAdoption();$('history-comparison').hidden=true;const result=await api('check',{project,selection:storySelection(),...review});await refreshHistory();showResult(result,{previous});}
 $('story-recheck').onclick=()=>perform(checkProject);
 $('run').onclick=()=>perform(checkProject);
 $('setup').onsubmit=event=>{event.preventDefault();perform(async()=>{const options={};for(const input of $('setup').querySelectorAll('input'))options[input.name]=input.value;await api('init',{project,options});await selectProject();});};
@@ -213,6 +218,7 @@ $('download-review').onclick=()=>perform(()=>downloadReview('html'));
 $('download-review-json').onclick=()=>perform(()=>downloadReview('json'));
 $('prepare-brief').onclick=()=>perform(async()=>{
   clearBrief();const result=await api('brief',{project,selectedIds:[...selectedFindings]});briefHash=result.brief.briefSha256;
+  $('story-review').hidden=!result.reviewable;resetDiff();
   $('brief-text').value=result.text;$('brief-binding').textContent=`Brief ${briefHash}`;$('brief-review').hidden=false;
   message('Brief prepared. Review the selected facts and private text before copying.');
 });
@@ -232,6 +238,12 @@ $('compare-history').onclick=()=>perform(async()=>{
   $('history-comparison').hidden=true;
   const result=await api('history-compare',{project,baseId:$('history-base').value,headId:$('history-head').value});
   $('comparison-summary').textContent=result.compatible?'Same recorded rules, configuration and coverage. Inspect new, outstanding, resolved and incomplete findings below.':`Comparison unavailable: ${result.reason}`;
+  $('saved-pair')?.remove();
+  if(result.story){
+    const a=await api('history-read',{project,id:result.baseId}),b=await api('history-read',{project,id:result.headId});
+    const pair=document.createElement('section');pair.id='saved-pair';$('history-comparison').append(pair);
+    showPair(pair,result.story,a.checked.result.previews,b.checked.result.previews);
+  }
   $('comparison-details').textContent=JSON.stringify(result,null,2);$('history-comparison').hidden=false;
   message(result.compatible?'Historical comparison ready. This is not a new check of current source.':'These runs cannot establish resolution. Review their different scope or rules.');
 });
@@ -267,3 +279,110 @@ $('recover-adoption').onclick=()=>perform(async()=>{
   clearCheckEvidence();clearAdoption();const result=await api('adopt-recover',{project});await selectProject();message(`Rule-adoption recovery: ${result.outcome}. Run checks before using this project's evidence.`);
 });
 if(token)perform(projects);else message('Open the complete local Studio link printed by the CLI, including its session fragment.',true);
+
+function showPicker(data){
+  const picker=data?.picker;
+  const panel=$('story-picker');
+  panel.hidden=!picker;panel.open=false;$('pick-image').replaceChildren();
+  if(!picker)return;
+  const list=$('pick-target'),approve=$('pick-approve'),save=$('pick-save');
+  const reset=()=>{approve.checked=false;save.disabled=true;};
+  reset();
+  const {targets}=picker;
+  list.replaceChildren(...targets.map(v=>option(v.selector,v.tag===v.selector?v.tag:v.tag+' · '+v.selector)));
+  $('pick-help').textContent=targets.length?'Desktop and mobile measurements are shown in that order.':'No stable visible target found. Use a unique ID or data-testid, rebuild, and try again.';
+  approve.disabled=!targets.length;
+  for(const property of ['fontSize','paddingTop'])$('pick-'+property).replaceChildren();
+  $('pick-values').textContent='';
+  if(!targets.length)return;
+  const width=$('pick-width');
+  width.value='390';
+  const boxes=()=>targets.map(item=>width.value==='390'?item.mobile:item);
+  const canvas=document.createElement('canvas'),image=document.createElement('img');
+  canvas.setAttribute('aria-label','Select an outlined element or use the visible element list below');
+  const draw=()=>{
+    if(!image.naturalWidth)return;
+    canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+    const context=canvas.getContext('2d');context.drawImage(image,0,0);
+    for(const item of boxes()){
+      context.strokeStyle=item.selector===list.value?'#007565':'#4e65bc';
+      context.lineWidth=item.selector===list.value?5:2;
+      context.strokeRect(item.x,item.y,item.width,item.height);
+    }
+  };
+  function choose(){
+    reset();draw();
+    const item=targets[list.selectedIndex];
+    $('pick-values').textContent='Font size '+item.fontSize+' / '+item.mobile.fontSize+' · Top padding '+item.paddingTop+' / '+item.mobile.paddingTop;
+    for(const key of ['fontSize','paddingTop']){
+      const control=$('pick-'+key);
+      const match=value=>value===item[key]&&value===item.mobile[key];
+      control.replaceChildren(option('','Choose a token'),...picker[key].map(([name,value])=>option(name,name+' · '+value+(match(value)?' · matches both':''))));
+      const hits=picker[key].filter(([,v])=>match(v));
+      if(hits.length===1)control.value=hits[0][0];
+      control.onchange=reset;
+    }
+  }
+  list.onchange=choose;
+  canvas.onclick=event=>{
+    const box=canvas.getBoundingClientRect();
+    const x=(event.clientX-box.left)*canvas.width/box.width,y=(event.clientY-box.top)*canvas.height/box.height;
+    const hit=boxes().filter(t=>t.x<=x&&t.x+t.width>=x&&t.y<=y&&t.y+t.height>=y).sort((a,b)=>a.width*a.height-b.width*b.height)[0];
+    if(hit){list.value=hit.selector;choose();}
+  };
+  image.onload=draw;
+  width.onchange=()=>{
+    reset();
+    const preview=data.result.previews.find(item=>item.width===Number(width.value));
+    image.src='data:image/png;base64,'+preview.png;
+  };
+  width.onchange();
+  $('pick-image').append(canvas);
+  choose();
+  panel.open=data.result.report.checks.some(c=>c.ruleId==='STORY-REVIEW');
+  approve.onchange=()=>{save.disabled=!approve.checked||!$('pick-fontSize').value||!$('pick-paddingTop').value;};
+  save.onclick=()=>perform(async()=>{
+    const choice={selector:list.value,fontSize:$('pick-fontSize').value,paddingTop:$('pick-paddingTop').value,approved:approve.checked};
+    const {storyId}=await api('story-save',{project,binding:data.binding,choice});
+    clearCheckEvidence();await selectProject();$('story-id').value=storyId;showStoryRules();await checkProject();
+  });
+}
+function showPair(panel,pair,before,after){
+  panel.replaceChildren();panel.hidden=!pair;
+  if(!pair)return;
+  const title=document.createElement('h3');
+  title.textContent=pair.compatible?'Before and after':pair.reason;panel.append(title);
+  if(!pair.compatible)return;
+  if(!pair.changes.length)panel.append('No measured changes.');
+  for(const item of pair.changes){
+    const line=document.createElement('p');line.dataset.kind=item.kind;
+    line.textContent=[item.kind,item.target,item.check,item.width+'px',JSON.stringify(item.before)+' → '+JSON.stringify(item.after),'Expected '+JSON.stringify(item.expected)].join(' · ');
+    panel.append(line);
+  }
+  for(const width of [1280,390]){
+    const row=document.createElement('div');row.className='paired';
+    for(const [label,list] of [['Before',before],['After',after]]){
+      const figure=document.createElement('figure'),caption=document.createElement('figcaption');
+      caption.textContent=label+' · '+width+'px';figure.append(caption);
+      const item=list?.find(p=>p.width===width);
+      if(item){const img=document.createElement('img');img.alt=caption.textContent;img.src='data:image/png;base64,'+item.png;figure.append(img);}
+      else figure.append('Screenshot unavailable.');
+      row.append(figure);
+    }
+    panel.append(row);
+  }
+}
+let reviewedBuild;
+function resetDiff(){
+  reviewedBuild=null;$('input-list').textContent='';$('confirm-diff').checked=false;
+  $('confirm-diff').disabled=true;$('verify-inputs').disabled=true;
+}
+$('review-inputs').onclick=()=>perform(async()=>{
+  resetDiff();
+  const result=await api('story-changes',{project,brief:briefHash});
+  $('input-list').textContent=(result.paths.join('\n')||'No input changes found.')+(result.fresh?'':'\nRebuild and refresh this list.');
+  reviewedBuild=result.binding;$('confirm-diff').disabled=!reviewedBuild;
+  message(reviewedBuild?'Review the listed changes before verifying.':'A fresh build with changed inputs is required.');
+});
+$('confirm-diff').onchange=()=>{$('verify-inputs').disabled=!reviewedBuild||!$('confirm-diff').checked;};
+$('verify-inputs').onclick=()=>perform(()=>checkProject({reviewed:reviewedBuild,approved:$('confirm-diff').checked}));

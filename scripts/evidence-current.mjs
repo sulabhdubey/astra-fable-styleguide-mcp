@@ -10,7 +10,7 @@ export async function assertCurrentReport(configPath,report) {
     const project=await loadStorybookProject(configPath);
     const selection=validateStorySelection(project.config,report?.browserScope?.selection);
     const configuration=createHash('sha256').update(JSON.stringify([project.configHash,selection])).digest('hex');
-    if(report?.artifactSha256!==project.identity.before.sha256||report.specSha256!==project.contract.specSha256||report.projectConfigurationSha256!==configuration)throw new Error('Evidence is stale. Run checks again before preparing a brief.');
+    if(!project.fresh||!report?.browserScope?.fresh||report?.artifactSha256!==project.identity.before.sha256||report.specSha256!==project.contract.specSha256||report.projectConfigurationSha256!==configuration)throw new Error('Evidence is stale. Run checks again before preparing a brief.');
     return {project,artifactSha256:project.identity.before.sha256,specSha256:project.contract.specSha256};
   }
   const running=(await readJson(configPath)).schemaVersion===2;

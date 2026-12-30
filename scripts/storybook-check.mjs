@@ -7,9 +7,10 @@ import {loadPinnedConstitution} from './constitution.mjs';
 import {cssTokens} from './running-app.mjs';
 import {evaluateDesignObservations} from './design-observations.mjs';
 
+import {buildMatches} from '../packages/cli/storybook/starter/project/proof.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const idPattern=/^[a-z][a-z0-9-]{0,99}$/;
-const selectorPattern=/^#[A-Za-z][\w-]*$/;
+import {validTarget,visibleTargets,storyPicker} from './story-review.mjs';
 const groups=['typography','spacing','contrast'];
 export const supportedStoryVersions=Object.freeze({react:'19.3.0',reactDom:'19.3.0',storybook:'10.6.3',vite:'8.3.7'});
 // Only complete, rehearsed tuples. Never take a cross-product of the columns.
@@ -44,15 +45,16 @@ export async function loadStorybookProject(configPath) {
   if(!Array.isArray(config.stories)||!config.stories.length||config.stories.length>30||new Set(config.stories.map(s=>s.id)).size!==config.stories.length)throw new Error('Invalid story coverage');
   const project={root,configPath:full,config,configHash:digest(raw)};
   project.identity={before:await snapshotRunningProject(project)};
+  project.fresh=buildMatches(config,project.identity.before.files);
   let constitution=await bundledConstitution();
   if(config.constitution){const pinned=await loadPinnedConstitution(root,config.constitution);const bundle=JSON.parse(await readFile(resolve(root,config.constitution.path),'utf8'));constitution={contract:pinned.contract,tokens:cssTokens(pinned.css),rules:bundle.files['accessibility/rules.json']};}
-  project.contract=constitution.contract;project.stories=[];
+  project.tokens=constitution.tokens;project.contract=constitution.contract;project.stories=[];
   for(const story of config.stories) {
-    if(!story||Object.keys(story).some(key=>!['id','name','source','measurements'].includes(key))||!idPattern.test(story.id)||typeof story.name!=='string'||!story.name.trim()||story.name.length>100||!Object.hasOwn(project.identity.before.files,`source/${story.source}`))throw new Error('Invalid story or source label');
+    if(!story||Object.keys(story).some(key=>!['id','name','source','measurements','ruleReviewRequired'].includes(key))||('ruleReviewRequired' in story&&story.ruleReviewRequired!==true)||!idPattern.test(story.id)||typeof story.name!=='string'||!story.name.trim()||story.name.length>100||!Object.hasOwn(project.identity.before.files,`source/${story.source}`))throw new Error('Invalid story or source label');
     if(!Array.isArray(story.measurements)||!story.measurements.length||story.measurements.length>20)throw new Error('Configure one to twenty story measurements');
     const seen=new Set();
     const measurements=story.measurements.map(item=>{
-      if(!item||Object.keys(item).some(key=>!['selector','target',...groups].includes(key))||!selectorPattern.test(item.selector)||item.target!==item.selector||seen.has(item.target))throw new Error('Use unique plain ID measurement selectors');
+      if(!item||Object.keys(item).some(key=>!['selector','target',...groups].includes(key))||!validTarget(item.selector)||item.target!==item.selector||seen.has(item.target))throw new Error('Use unique supported measurement selectors');
       seen.add(item.target);
       for(const group of groups)if(item[group]!==undefined){const allowed=group==='typography'?['fontSize','fontFamily','lineHeight']:group==='spacing'?['paddingTop']:['foreground','background'];if(!item[group]||Array.isArray(item[group])||typeof item[group]!=='object'||!Object.keys(item[group]).length||Object.keys(item[group]).some(key=>!allowed.includes(key)))throw new Error('Invalid story measurement group');}
       if(!groups.some(group=>item[group]))throw new Error('Empty story measurement');
@@ -68,7 +70,7 @@ export async function runStorybookCheck(configPath,{launch,selection}={}) {
   const story=project.stories.find(item=>item.id===selected.storyId);
   const measurements=story.measurements.filter(item=>selected.rules.some(group=>item[group])).map(item=>({...item,expected:Object.fromEntries(selected.rules.filter(group=>item.expected[group]).map(group=>[group,item.expected[group]]))}));
   const start=launch??(async()=>{const {chromium}=await import('playwright');return chromium.launch({headless:true});});
-  const browser=await start(),checks=[],previews=[],states=[];let runtimeErrors=0;
+  const browser=await start(),checks=[],previews=[],states=[],views=[];let runtimeErrors=0;
   const origin=new URL(project.config.url).origin;
   try {
     const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:false});context.setDefaultTimeout(5000);context.setDefaultNavigationTimeout(10000);
@@ -96,20 +98,27 @@ export async function runStorybookCheck(configPath,{launch,selection}={}) {
         await page.evaluate(items=>{for(const selector of items){const element=document.querySelector(selector);if(element)element.style.outline='3px solid #c02646';}},selectors);
         const bounds=await page.locator('body').boundingBox();
         const height=Math.min(900,Math.max(160,Math.ceil((bounds?.y??0)+(bounds?.height??900)+24)));
+        views.push(await page.evaluate(visibleTargets,height));
         const bytes=await page.screenshot({type:'png',clip:{x:0,y:0,width,height}});if(bytes.length<=500_000)previews.push({width,png:bytes.toString('base64')});
       }
       await page.close();
     }
     await Promise.all(responses);
     const after=await snapshotRunningProject(project);if(after.sha256!==project.identity.before.sha256)throw new Error('Story source or build changed during verification; rerun');
+    if(!project.fresh)checks.unshift({ruleId:'STORY-FRESHNESS',check:'story.freshness',target:story.id,status:'not_checked',observed:'unverified build',expected:'current build',fix:'Rebuild the trusted preview with the supplied build plugin and recheck. Measurements describe the preview only.'});
     if(runtimeErrors)checks.push({ruleId:'STORY-RESOURCES',check:'story.resources',target:story.id,status:'not_checked',observed:runtimeErrors,expected:0,fix:'Use a self-contained matching build without blocked resources or runtime errors.'});
+    if(story.ruleReviewRequired)checks.unshift({ruleId:'STORY-REVIEW',check:'story.review',target:story.id,status:'not_checked',observed:'sample defaults',expected:'approved rules',fix:'Choose the element and confirm the project rules below before checking again.'});
+    if(!project.fresh||runtimeErrors||story.ruleReviewRequired)for(const check of checks)check.status='not_checked';
     const status=checks.some(check=>check.status==='fail')?'fail':checks.every(check=>check.status==='pass')?'pass':'not_checked';
     const configHash=digest(JSON.stringify([project.configHash,selected]));
     const report={schemaVersion:1,status,artifactSha256:project.identity.before.sha256,specSha256:project.contract.specSha256,specHashScope:project.contract.specHashScope,constitution:project.contract.constitution,projectConfigurationSha256:configHash,checks,
-      browserScope:{integration:'storybook-portable',selection:selected,configurationSha256:project.configHash,versions:project.config.versions,browserVersion:browser.version(),states},
+      browserScope:{integration:'storybook-portable',fresh:project.fresh&&!runtimeErrors,selection:selected,configurationSha256:project.configHash,versions:project.config.versions,browserVersion:browser.version(),states},
       limitations:['Configured portable story and selected rules only. No complete accessibility or interaction audit.','Story completion comes from the trusted project harness; hashes do not authenticate the project or prove source-to-element mapping.','Source paths are labels only. No automatic Storybook source repairs are authorized.']};
     const targetPaths=Object.fromEntries([story.id,...measurements.map(item=>item.target)].map(target=>[target,story.source]));
     const summary={status,artifactSha256:report.artifactSha256,specSha256:report.specSha256,checks:checks.length,findings:checks.filter(check=>check.status!=='pass'),exitCode:checks.some(check=>['not_checked','unsupported'].includes(check.status))?2:status==='pass'?0:1};
-    return {result:{report,repair:null,previews},summary,targetPaths};
+    const picker=project.fresh&&!runtimeErrors&&previews.length===2&&story.measurements.length===1&&
+      !story.measurements[0].contrast&&Object.keys(story.measurements[0].typography??{}).every(key=>key==='fontSize')
+      ?storyPicker(views,project.tokens):null;
+    return {result:{report,repair:null,previews},summary,targetPaths,picker};
   }finally{await browser.close();}
 }

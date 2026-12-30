@@ -7,6 +7,25 @@ This local integration runs configured React stories through Storybook's public
 rendered state after the story finishes. It does not connect to the Storybook
 manager UI or discover arbitrary Storybook installations.
 
+## Guided start in the development build
+
+Use the matching installer and CLI archive from the same reviewed build. Verify
+the installer and checksum file against a trusted distribution before execution.
+This path is separate from previously distributed trials. It requires Node 22.13+
+and npm, downloads dependencies and installs Chromium if it cannot launch.
+
+```sh
+node install-cli.mjs ./reviewed-cli.tgz ./SHA256SUMS /work/new-consumer --start
+```
+
+Replace the archive name with the exact filename in the checksum file.
+With an already verified CLI use `stylecon start /work/new-sample`.
+Choose a new path with an existing parent. Only the bundled sample is built.
+The command opens loopback servers and prints a private Studio link. Open it,
+choose project `.`, select **Broken** and run checks. Keep the terminal open.
+Use Ctrl+C to stop both servers. After stopping, set the preview port in
+`project.json` to the port used by the manual preview before resuming.
+
 ## Check your version first
 
 Use `stylecon --help` from the selected trial. Earlier archives may provide only
@@ -27,7 +46,8 @@ React, and @storybook/react must match Storybook. Mixing rows is unsupported.
 
 Start with the [isolated starter](#generate-an-isolated-starter) if you just
 want to see a result. For your own code, choose one trusted package directory,
-a story with an explicit title, and a unique rendered element ID.
+a story with an explicit title, and a visible element. Use `auto` in place of
+the quoted ID to choose it in Studio without editing JSX.
 
 ```sh
 stylecon story inspect /work/components
@@ -60,10 +80,22 @@ project. Keep the copy private. Review any warnings and the generated README.
    from them alone does not establish a defect in your design system.
 3. Follow the generated README to build and serve on loopback, run
    `stylecon doctor project`, then open `stylecon studio project --evidence evidence`.
-4. Inspect the first issue, review the brief, edit only the trusted copy and
+4. Run once for a preview. Prepared copies start incomplete. Pick the element
+   from either screenshot or the keyboard list. Review its font size and top
+   padding against the active bundled or pinned tokens. A matching token is a
+   suggestion. Confirm to save one measurement in `project.json` and recheck.
+   The prior config is backed up in the private evidence directory. This changes
+   the isolated project only. For manual setup, set the target and tokens in the
+   configuration and remove `ruleReviewRequired` after review.
+5. Inspect the first issue, review the brief, edit only the trusted copy and
    rebuild. Use **Recheck after rebuild** on the same story and rules. The count
    compares failing checks that now pass at the same viewport with the same
    expected value. Apply reviewed changes to your repository manually.
+6. After preparing a brief, use **List changed inputs**. Review the real diff
+   locally, confirm it, then choose **Verify reviewed changes**. This checks
+   the exact reviewed build. Compare pictures, measurements and regressions
+   after a recheck or in private history. Missing, stale or incompatible runs
+   cannot prove improvement. Keep briefs private until you review their text.
 5. **Optional pilot feedback** previews a local JSON summary before saving.
    It excludes source, paths, selectors and screenshots. Review it again before
    sharing. If setup stops before Studio opens, use the supplied feedback form.
@@ -151,16 +183,21 @@ development CLI archive. Build a separate self-contained Vite entry for these
 portable stories. The Studio never executes your package scripts.
 
 Configure each composed story's exact ID, source label and measurements. IDs can
-be read from the composed story's public `id` property. Only plain unique element
-IDs and the existing font, top-padding and declared contrast measurements are
-supported. Story args and explicit globals must be JSON data; functions and
+be read from the composed story's public `id` property. Supported selectors are unique plain IDs, simple quoted data-testid selectors
+and unique common element tags. The picker replaces only a single simple
+font-size and top-padding measurement. More complex rules, multiple targets
+and contrast remain manual. Story args and explicit globals must be JSON data; functions and
 unsupported values fail closed. Include required decorators/styles in the entry.
 Pass explicit `globals` to the harness when used; ambient manager UI globals are
 not imported automatically.
 
-Use `sourceDirectory` for all story/component source and `identityFiles` for
-package metadata, build configuration and the lockfile. Include all relevant
-inputs; this is configured-path provenance, not a complete dependency proof.
+Use the starter build plugin in `vite.config.mjs`, keep all story sources under
+`src` and produce `dist`. Include package.json, index.html, the Vite config,
+the bundled proof.mjs and the lockfile in `identityFiles`. The build records a
+digest of configured inputs and outputs in dist/stylecon-proof.json. A missing
+or outdated proof requires a rebuild. Keep imports self-contained. This check
+cannot authenticate a malicious project, detect every external build input,
+or establish dependency provenance.
 Source and build directories must be separate. The loopback origin must serve
 the configured build's exact bytes. External requests, redirects, WebSockets,
 downloads and runtime errors produce incomplete evidence. Development HMR servers
@@ -191,3 +228,25 @@ dependencies without lifecycle scripts, builds and previews it, checks all eight
 states, and rehearses manual correction, reload and saved history. It does not
 borrow source files or dependency links from the repository for that starter.
 These are local fixtures, not independent developer adoption evidence.
+
+## Review a story across Git revisions
+
+Use two trusted, clean checkouts with the same configuration and rule selection.
+Build and serve each revision in turn at the configured loopback port, then
+capture each receipt **outside** the checkout. Keep the CLI fixed. For example,
+with the first revision running use the first command. Repeat on the second
+revision with the output filename changed to head.json.
+
+```sh
+stylecon ci capture project.json /private/base.json --story example-button--primary --rules typography,spacing
+stylecon ci compare /private/base.json /private/head.json
+```
+
+Send only reviewed Markdown to the GitHub job summary. The existing workflow
+checks the committed profile example. Storybook capture is opt-in and requires
+a trusted build. Never execute untrusted PR code with secrets or write access.
+The summary shows up to five items per group. Use `--format json` for full
+comparison data. Receipts omit story screenshots and hash the story state.
+Project paths, selectors and observations can still be sensitive. Exit 0 means
+the selected checks passed, 1 means violations remain and 2 requires investigation.
+Use the same viewport, browser, constitution, story state and rules on both sides.

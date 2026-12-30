@@ -17,6 +17,7 @@ const studioStart=cli?(await import(pathToFileURL(resolve(cli,'../runtime/script
 const temporary=await mkdtemp(resolve(tmpdir(),'stylecon-story-proof-')),workspace=resolve(temporary,'workspace'),project=resolve(workspace,'stories'),evidence=resolve(temporary,'evidence');
 await mkdir(project,{recursive:true});await mkdir(evidence);
 for(const file of ['src','dist','project.json','package.json','vite.config.mjs','index.html'])await cp(resolve(fixture,file),resolve(project,file),{recursive:true});
+for(const name of ['proof.mjs','vite.config.mjs'])await cp(fileURLToPath(new URL('../packages/cli/storybook/starter/project/'+name,import.meta.url)),resolve(project,name));
 await symlink(resolve(fixture,'node_modules'),resolve(project,'node_modules'),'junction');
 await cp(fileURLToPath(new URL('../packages/cli/storybook/harness.mjs',import.meta.url)),resolve(project,'src/harness.mjs'));
 const main=resolve(project,'src/main.mjs');await writeFile(main,(await readFile(main,'utf8')).replace('../../../packages/cli/storybook/harness.mjs','./harness.mjs'));
@@ -34,6 +35,18 @@ try {
     if(status==='pass')assert.equal(checked.result.previews.length,2);
   }
   if(!process.argv.includes('--studio-only')) {
+    const storyFile=resolve(project,'src/Components.stories.mjs'),original=await readFile(storyFile,'utf8');
+    const modified=original.replace("paddingTop:'16px'","paddingTop:'13px'");
+    assert.notEqual(original,modified);
+    const rebuild=()=>build({root:project,configFile:resolve(project,'vite.config.mjs'),logLevel:'error'});
+    const verify=async exit=>assert.equal((await runStorybookCheck(configPath)).summary.exitCode,exit);
+    await writeFile(storyFile,modified);await verify(2);
+    await rebuild();await verify(1);
+    await writeFile(storyFile,original);await verify(2);
+    await rebuild();await verify(0);
+    const proof=resolve(root,'stylecon-proof.json');
+    const valid=await readFile(proof);
+    await writeFile(proof,'{}');await verify(2);await writeFile(proof,valid);
     alteredResponse=true;
     const changed=await runStorybookCheck(configPath);
     assert.equal(changed.summary.exitCode,2);
