@@ -9,6 +9,15 @@
 #story-images figure { margin:0; min-width:0; }
 #story-images img { display:block; max-width:100%; border:1px solid #aab5c9; }
 
+#theme-results{margin:1rem 0}
+#theme-results{container-type:inline-size}
+#theme-cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+@container (max-width: 39rem){#theme-cells{grid-template-columns:minmax(0,1fr)}}
+#theme-cells section{min-width:0;padding:.8rem;background:white;border:1px solid #acbfc5;border-radius:.6rem}
+#theme-cells h4{margin:.2rem 0 .8rem}
+#theme-cells [data-status]{border-left:3px solid #a76c13;padding:.4rem .6rem;font-size:.86rem;overflow-wrap:anywhere;margin:.5rem 0}
+#theme-cells [data-status=pass]{border-color:#087564}
+#theme-cells [data-status=fail]{border-color:#b81544;background:#fff1f4}
 #pick-image canvas{display:block;width:100%;cursor:crosshair;background:white}
 #story-picker,#story-pair,#saved-pair,#story-review{padding:1rem;border:1px solid #acbfc5;border-radius:.75rem;margin-block:1rem;overflow-wrap:anywhere}
 #story-picker select{width:100%;min-width:0;max-width:100%}

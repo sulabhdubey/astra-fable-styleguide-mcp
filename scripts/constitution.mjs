@@ -33,7 +33,7 @@ export function validateConstitution(bundle) {
   const css=compileCss(tokens);
   // CSS is generated from validated source, never accepted as an independent snapshot field.
   if(css.includes('<')||css.includes('>')||css.includes('@import')||/url\s*\(/i.test(css))throw new Error('Unsupported executable or external CSS token');
-  return {contract,css,name:manifest.name,version:manifest.version};
+  return {contract,css,rawTokens:tokens,name:manifest.name,version:manifest.version};
 }
 
 export async function pinConstitution(sourceRoot,outputPath) {
@@ -68,6 +68,7 @@ export async function loadPinnedConstitution(root,pin) {
   if(isAbsolute(rel)||rel.startsWith('..')||rel.toLowerCase()!==pin.path.toLowerCase())throw new Error('Unsafe constitution path or symlink');
   const info=await stat(path);if(!info.isFile()||info.size>5_000_000)throw new Error('Constitution too large');
   const bytes=await readFile(path);if(digest(bytes)!==pin.sha256)throw new Error('Constitution pin changed: review and explicitly repin the snapshot');
-  const {contract,css,name,version}=validateConstitution(JSON.parse(bytes.toString('utf8')));
-  return {css,contract:{...contract,specSha256:pin.sha256,specHashScope:'SHA-256 of the complete pinned canonical snapshot',constitution:{name,version,sha256:pin.sha256}}};
+  const bundle=JSON.parse(bytes.toString('utf8'));
+  const {contract,css,name,version,rawTokens}=validateConstitution(bundle);
+  return {css,rawTokens,rules:bundle.files['accessibility/rules.json'],contract:{...contract,specSha256:pin.sha256,specHashScope:'SHA-256 of the complete pinned canonical snapshot',constitution:{name,version,sha256:pin.sha256}}};
 }

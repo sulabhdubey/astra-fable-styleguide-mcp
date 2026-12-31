@@ -52,7 +52,12 @@
 <div id="pilot-preview" hidden><pre id="pilot-json"></pre>
 <label class="filter"><input id="pilot-consent" type="checkbox"> I reviewed this summary</label>
 <button id="pilot-save" type="button" disabled>Save feedback locally</button></div></details>
-</section><section id="story-pair" hidden></section>
+</section><section id="theme-results" hidden>
+<h3>Theme comparison</h3>
+<p>Each row compares the expected token with the computed style. Matching a value cannot prove which CSS variable the source used.</p>
+<div id="theme-cells"></div>
+</section>
+<section id="story-pair" hidden></section>
 <details id="story-picker" hidden>
 <summary>Choose a visible element and review its rules</summary>
 <p>Select the element in the preview or use the list. Only unique selectors visible at both widths are offered. Confirm that they identify the same intended element.</p>

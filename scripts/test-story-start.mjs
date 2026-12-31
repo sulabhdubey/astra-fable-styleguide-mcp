@@ -1,3 +1,4 @@
+import {verifyThemeStory} from './test-theme-story.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {spawn,execFile} from 'node:child_process';
@@ -68,6 +69,7 @@ try{
   const head=await receipt('head');
   await assert.rejects(node(cli,'ci','compare',base,head),e=>e.code===1&&/New violations: 2/.test(e.stdout)&&/13px/.test(e.stdout));
   assert.match((await node(cli,'ci','compare',head,base)).stdout,/Resolved: 2/);
+  await verifyThemeStory({cli,project,url,component,node});
   console.log('Clean Git revisions, stale hold, two width-specific regressions and reverse comparison passed.');
 }finally{
   await browser?.close();
