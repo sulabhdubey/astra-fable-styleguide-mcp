@@ -250,3 +250,50 @@ comparison data. Receipts omit story screenshots and hash the story state.
 Project paths, selectors and observations can still be sensitive. Exit 0 means
 the selected checks passed, 1 means violations remain and 2 requires investigation.
 Use the same viewport, browser, constitution, story state and rules on both sides.
+
+## Check light and dark tokens
+
+In the development build with theme support, start a new sample and select
+**Themed** in Studio. Run checks. Compare the alias path, expected token
+value and computed style for each property in the four cells. The sample
+checks the text, background, font size and top padding of one button.
+
+```sh
+stylecon check /work/new-sample/project --story constitution-components--themed --rules theme --format json
+```
+
+For an existing trusted portable story, add this measurement to the story in
+project.json and replace the selector and target with your own unique element.
+
+```json
+{
+  "selector": "#themed",
+  "target": "#themed",
+  "theme": {
+    "light": { "color": "semantic.text.primary", "backgroundColor": "semantic.surface.primary" },
+    "dark": { "color": "semantic.text.inverse", "backgroundColor": "semantic.surface.inverse" }
+  }
+}
+```
+
+Use matching properties in both schemes. The supported properties are
+`color` and `backgroundColor` (opaque six-digit hex tokens) plus
+`fontSize` and `paddingTop` (px dimension tokens). Values come from the
+bundled or pinned constitution. Invalid paths, alias cycles, unsupported units
+and partial definitions block the run. Rule mappings are reviewed manually.
+The checker never changes the canonical tokens or the component source.
+
+The browser emulates `prefers-color-scheme` before opening each story at
+1280px and 390px. Other rule groups use the light view. Select **theme** to
+include this comparison. A class switch, manual theme override, density,
+brand, interaction state or unconfigured viewport requires separate evidence.
+This measures computed properties. It does not establish the actual CSS
+variable chain, pixel appearance or contrast compliance. A hidden, ambiguous
+or unsupported observation is incomplete. A private screenshot may be omitted
+when it exceeds the size limit. The measured results remain available.
+
+To try a regression, change just the dark text in the copy to `#0F172A`.
+Rebuild, then recheck. Light should pass while dark fails at both widths.
+Restore the original, rebuild and compare again. Review every related scheme
+and width in the agent brief. The sanitized review packet omits token paths.
+Keep screenshots, full reports and briefs private until reviewed.

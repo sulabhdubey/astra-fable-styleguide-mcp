@@ -111,7 +111,7 @@ export async function startStudio({workspace,evidenceDirectory,port=0,check=runC
       const saved=await history.list({project:projectLabel});let selection=null;
       const latest=saved.entries.find(entry=>entry.available);
       if(latest){const previous=await history.read({project:projectLabel,id:latest.id});const scope=previous.checked.result.report.browserScope;if(scope?.configurationSha256===loaded.configHash)selection=validateStorySelection(loaded.config,scope.selection);}
-      return {stories:loaded.config.stories.map(story=>({id:story.id,name:story.name,rules:['typography','spacing','contrast'].filter(group=>story.measurements.some(item=>item[group]))})),selection};
+      return {stories:loaded.config.stories.map(story=>({id:story.id,name:story.name,rules:['typography','spacing','contrast','theme'].filter(group=>story.measurements.some(item=>item[group]))})),selection};
     }
     const state=sessions.get(projectDirectory)??{};
     if(body.action==='story-save'){

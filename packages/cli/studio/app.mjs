@@ -30,7 +30,7 @@ async function perform(work){
   }
 }
 function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;return node;}
-function findingFacts(check,source){$('finding-facts').replaceChildren();for(const [label,value]of [['Element',check.selector??check.target],['Target label',check.target],['Source label',source??'Unmapped'],...(check.scheme?[['Color scheme',check.scheme]]:[]),...(check.origin?[['Verified CSS source',check.origin.source],['Declaration',check.origin.property],['Expected token',check.origin.expectedToken]]:[]),['Viewport',check.viewport?.width?`${check.viewport.width}px`:'Journey'],['Observed',check.observed],['Expected',check.expected??check.fix],['Guidance',check.fix],['Limitation',check.limitation??'See coverage summary']]){const term=document.createElement('dt'),detail=document.createElement('dd');term.textContent=label;detail.textContent=typeof value==='object'?Object.entries(value??{}).map(([key,item])=>`${key}: ${typeof item==='object'?JSON.stringify(item):item}`).join(' · '):String(value??'Not recorded');$('finding-facts').append(term,detail);}}
+function findingFacts(check,source){$('finding-facts').replaceChildren();for(const [label,value]of [['Element',check.selector??check.target],['Target label',check.target],['Source label',source??'Unmapped'],...(check.scheme?[['Color scheme',check.scheme]]:[]),...(check.aliasChain?[['Expected token path',check.aliasChain.join(' → ')]]:[]),...(check.origin?[['Verified CSS source',check.origin.source],['Declaration',check.origin.property],['Expected token',check.origin.expectedToken]]:[]),['Viewport',check.viewport?.width?`${check.viewport.width}px`:'Journey'],['Observed',check.observed],['Expected',check.expected??check.fix],['Guidance',check.fix],['Limitation',check.limitation??'See coverage summary']]){const term=document.createElement('dt'),detail=document.createElement('dd');term.textContent=label;detail.textContent=typeof value==='object'?Object.entries(value??{}).map(([key,item])=>`${key}: ${typeof item==='object'?JSON.stringify(item):item}`).join(' · '):String(value??'Not recorded');$('finding-facts').append(term,detail);}}
 function filterChecks(){for(const row of $('findings').children)row.hidden=row.dataset.status==='pass'&&!$('show-passed').checked;}
 $('show-passed').onchange=filterChecks;
 function invalidate(){previewHash='';$('preview').hidden=true;candidateHash='';$('candidate').hidden=true;}
@@ -121,11 +121,11 @@ function showStoryAction(report,historical,previous){
   $('story-inspect').hidden=!item;
   $('story-inspect').onclick=()=>$('findings').children[first].querySelector('button').click();
   $('story-guidance').textContent=!item?'The selected rules passed. Review coverage before applying edits elsewhere.':
-    item.status==='fail'?item.target+' at '+item.viewport.width+'px · '+item.check+' measured '+item.observed+', expected '+item.expected+'. Inspect the finding, edit the trusted source manually, then rebuild the preview.':
+    item.status==='fail'?item.target+(item.scheme?' · '+item.scheme:'')+' at '+item.viewport.width+'px · '+item.check+' measured '+item.observed+', expected '+item.expected+'. Inspect the finding, edit the trusted source manually, then rebuild the preview.':
     'Incomplete evidence. '+item.fix+' Rebuild the preview before checking again.';
   const failures=report.checks.filter(c=>c.status==='fail');
   const incomplete=report.checks.filter(c=>!['pass','fail'].includes(c.status));
-  const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width,c.expected]);
+  const identity=c=>JSON.stringify([c.ruleId,c.check,c.target,c.viewport?.width,c.scheme,c.expected]);
   const key=JSON.stringify([project,report.specSha256,report.projectConfigurationSha256,report.browserScope,report.checks.map(identity)]);
   let delta='';
   if(previous){
@@ -141,17 +141,38 @@ function showStoryAction(report,historical,previous){
   $('story-change').textContent=failures.length+' failing checks · '+incomplete.length+' incomplete.'+delta;
   lastStory={key,artifact:report.artifactSha256,failures:failures.map(identity),incomplete:incomplete.length};
 }
+function themeResults(report){
+  const items=report.checks.filter(c=>c.ruleId==='STORY-THEME');
+  const cells=$('theme-cells');cells.replaceChildren();$('theme-results').hidden=!items.length;
+  const labels={'theme.color':'Text color','theme.backgroundColor':'Background','theme.fontSize':'Font size','theme.paddingTop':'Top padding'};
+  for(const width of [1280,390])for(const scheme of ['light','dark']){
+    const rows=items.filter(c=>c.scheme===scheme&&c.viewport?.width===width);
+    if(!rows.length)continue;
+    const card=document.createElement('section'),heading=document.createElement('h4');
+    heading.textContent=(scheme==='dark'?'Dark':'Light')+' · '+width+'px';
+    card.append(heading);
+    for(const c of rows){
+      const row=document.createElement('div'),label=document.createElement('strong');
+      row.dataset.status=c.status;
+      label.textContent=(labels[c.check]??c.check)+' · '+c.target+' · '+(c.status==='not_checked'?'incomplete':c.status);
+      const path=document.createElement('div');path.textContent=c.aliasChain.join(' → ');
+      const values=document.createElement('div');values.textContent='Expected '+c.expected+' · Observed '+(c.observed??'unavailable');
+      row.append(label,path,values);card.append(row);
+    }
+    cells.append(card);
+  }
+}
 function showResult(data,{historical=false,previous}={}){
   clearBrief();clearReview();$('review-handoff').hidden=historical;selectedFindings=new Set();$('results').hidden=false;
   $('result-status').textContent=data.summary.status;$('result-status').dataset.status=data.summary.status;
   const report=data.result.report;
   const same=previous?.binding&&previous.binding===data.previousBinding;
-  showStoryAction(report,historical,same?previous:null);
+  showStoryAction(report,historical,same?previous:null);themeResults(report);
   showPicker(historical?null:data);
   showPair($('story-pair'),same?data.comparison:null,previous?.images,data.result.previews);
   if(lastStory){lastStory.images=data.result.previews;lastStory.binding=data.binding;}showCoverage(report);$('finding-detail').hidden=true;
   $('story-images').replaceChildren();$('story-previews').hidden=!data.result.previews?.length;
-  for(const preview of data.result.previews??[]){const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');image.src='data:image/png;base64,'+preview.png;image.alt=`Recorded story viewport excerpt at ${preview.width}px with failing elements outlined`;caption.textContent=`${preview.width}px · ${historical?'historical':'recorded'} state`;figure.append(image,caption);$('story-images').append(figure);}
+  for(const preview of data.result.previews??[]){const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');image.src='data:image/png;base64,'+preview.png;image.alt=(preview.scheme?preview.scheme+' · ':'')+`Recorded story viewport excerpt at ${preview.width}px with failing elements outlined`;caption.textContent=(preview.scheme?preview.scheme+' · ':'')+`${preview.width}px · ${historical?'historical':'recorded'} state`;figure.append(image,caption);$('story-images').append(figure);}
   $('result-title').textContent=`${historical?'Historical observation · ':''}${report.checks.length} configured checks`;
   $('binding').textContent=`Source ${report.artifactSha256}\nConstitution ${report.specSha256}`;
   $('report-file').textContent=historical?'Stored observation only. Run checks to obtain current evidence.':`Private evidence saved: ${data.reportFile}`;
@@ -356,15 +377,16 @@ function showPair(panel,pair,before,after){
   if(!pair.changes.length)panel.append('No measured changes.');
   for(const item of pair.changes){
     const line=document.createElement('p');line.dataset.kind=item.kind;
-    line.textContent=[item.kind,item.target,item.check,item.width+'px',JSON.stringify(item.before)+' → '+JSON.stringify(item.after),'Expected '+JSON.stringify(item.expected)].join(' · ');
+    line.textContent=[item.kind,item.target,item.check,(item.scheme?item.scheme+' ':'')+item.width+'px',JSON.stringify(item.before)+' → '+JSON.stringify(item.after),'Expected '+JSON.stringify(item.expected)].join(' · ');
     panel.append(line);
   }
-  for(const width of [1280,390]){
+  const modes=[...(before??[]),...(after??[])].some(p=>p.scheme)?['light','dark']:[undefined];
+  for(const scheme of modes)for(const width of [1280,390]){
     const row=document.createElement('div');row.className='paired';
     for(const [label,list] of [['Before',before],['After',after]]){
       const figure=document.createElement('figure'),caption=document.createElement('figcaption');
-      caption.textContent=label+' · '+width+'px';figure.append(caption);
-      const item=list?.find(p=>p.width===width);
+      caption.textContent=label+' · '+(scheme?scheme+' ':'')+width+'px';figure.append(caption);
+      const item=list?.find(p=>p.width===width&&p.scheme===scheme);
       if(item){const img=document.createElement('img');img.alt=caption.textContent;img.src='data:image/png;base64,'+item.png;figure.append(img);}
       else figure.append('Screenshot unavailable.');
       row.append(figure);

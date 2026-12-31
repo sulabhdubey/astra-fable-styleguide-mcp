@@ -12,7 +12,7 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const json=value=>JSON.stringify(value);
 const samePath=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 const inside=(root,path)=>{const rel=relative(root,path);return !isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('../')&&!rel.startsWith('..\\');};
-const checkKey=check=>json([check.ruleId,check.check,check.target,check.viewport?.width??null]);
+const checkKey=check=>json([check.ruleId,check.check,check.target,check.viewport?.width??null,check.scheme??null]);
 const idPattern=/^[a-f0-9]{32}$/;
 const forbidden=new Set(['__proto__','constructor','prototype','repair','receipt','receiptPath','original','replacement','source','sourceBody','sourceText','html','css']);
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
@@ -65,7 +65,7 @@ function cleanChecked(checked) {
   const source=checked.result.report;
   if(!Array.isArray(source.checks)||source.checks.length>2_000)throw new Error('History checks limit exceeded');
   const report=pick(source,['schemaVersion','status','artifactSha256','specSha256','specHashScope','projectConfigurationSha256','constitution','limitations','browserScope']);
-  report.checks=source.checks.map(check=>pick(check,['ruleId','check','target','status','selector','viewport','observed','expected','fix','limitation']));
+  report.checks=source.checks.map(check=>pick(check,['ruleId','check','target','status','selector','scheme','expectedToken','aliasChain','viewport','observed','expected','fix','limitation']));
   if(source.runningApp!==undefined)report.runningApp=pick(source.runningApp,['integration','viewports','journeyViewport']);
   if(!compareReports(report,report).compatible)throw new Error('Invalid or incomplete history report binding');
   if(!plain(checked.targetPaths))throw new Error('Invalid history target paths');
@@ -78,8 +78,8 @@ function cleanChecked(checked) {
     checks:report.checks.length,findings:report.checks.filter(check=>check.status!=='pass'),
     exitCode:report.checks.some(check=>['unsupported','not_checked'].includes(check.status))?2:report.status==='fail'?1:0};
   const previews=checked.result.previews;
-  if(previews!==undefined&&(!Array.isArray(previews)||previews.length>2||previews.some(item=>!plain(item)||![390,1280].includes(item.width)||typeof item.png!=='string'||item.png.length>670_000||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(item.png))))throw new Error('Invalid private story screenshot');
-  return {result:{report,...(previews===undefined?{}:{previews:previews.map(({width,png})=>({width,png}))})},summary,targetPaths};
+  if(previews!==undefined&&(!Array.isArray(previews)||previews.length>(report.browserScope?.themeRules?4:2)||previews.some(item=>!plain(item)||(report.browserScope?.themeRules?!['light','dark'].includes(item.scheme):item.scheme!==undefined)||![390,1280].includes(item.width)||typeof item.png!=='string'||item.png.length>670_000||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(item.png))))throw new Error('Invalid private story screenshot');
+  return {result:{report,...(previews===undefined?{}:{previews:previews.map(({width,png,scheme})=>({width,png,...(scheme?{scheme}:{})}))})},summary,targetPaths};
 }
 function metadata(binding,checked,reportSha256) {
   const report=checked.result.report;

@@ -43,6 +43,7 @@ stylecon tokens dtcg 2025.10 <tokens.json> [--verify <report.json>]
 stylecon impact <report.json> <proposed-constitution.json>
 stylecon team assess <base-receipt.json> <head-receipt.json> <policy.json>
 stylecon candidates compare <baseline.json> <candidate-a.json> <candidate-b.json>
+Story rule groups: typography, spacing, contrast, theme. Omit --rules to check all configured groups.
 stylecon browser-install
 stylecon start <new-absolute-directory>  (installs the locked sample and Chromium if needed)
 stylecon story inspect <package-directory>
@@ -168,7 +169,7 @@ try {
     let config=resolve(args[1]);if((await stat(config)).isDirectory())config=resolve(config,'project.json');
     config=await realpath(config);
     if(output){const root=await realpath(dirname(config));const parent=await realpath(dirname(output));const rel=relative(root,parent);if(!rel||(!(rel==='..'||rel.startsWith('..'+sep))&&!isAbsolute(rel)))throw new Error('Reports must be outside the served project');}
-    const {result,summary,targetPaths}=await runCheck(config,{selection:storyId?{storyId,rules:rules??['typography','spacing']}:undefined});
+    const {result,summary,targetPaths}=await runCheck(config,{selection:storyId?{storyId,rules}:undefined});
     const rendered=formatReport(result,targetPaths,format,{previous})+'\n';
     if(output)await writeFile(output,rendered,{flag:'wx',mode:0o600});else process.stdout.write(rendered);
     process.exitCode=summary.exitCode;

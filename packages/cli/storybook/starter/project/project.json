@@ -138,6 +138,19 @@
       ]
     },
     {
+      "id": "constitution-components--themed",
+      "name": "Themed",
+      "source": "src/Components.stories.mjs",
+      "measurements": [{
+        "selector": "#themed",
+        "target": "#themed",
+        "theme": {
+          "light": {"color":"semantic.text.primary","backgroundColor":"semantic.surface.primary","fontSize":"typography.fontSize.300","paddingTop":"space.4"},
+          "dark": {"color":"semantic.text.inverse","backgroundColor":"semantic.surface.inverse","fontSize":"typography.fontSize.300","paddingTop":"space.4"}
+        }
+      }]
+    },
+    {
       "id": "constitution-components--unfinished",
       "name": "Unfinished",
       "source": "src/Components.stories.mjs",
